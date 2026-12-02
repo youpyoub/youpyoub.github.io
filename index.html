@@ -12,6 +12,9 @@ header h1{font-size:18px;margin:0 0 0 8px;white-space:nowrap}@media(max-width:50
 form{flex:1;display:flex;gap:6px}
 input{flex:1;min-width:0;padding:10px 14px;border-radius:20px;border:1px solid #303030;background:#121212;color:#fff;font-size:15px}
 button{padding:10px 16px;border-radius:20px;border:0;background:#3ea6ff;color:#000;font-weight:600;cursor:pointer;font-size:14px}
+.btn{padding:10px 14px;border-radius:20px;background:#272727;color:#fff;cursor:pointer;font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.chips button{background:#272727;color:#fff}
+.snap{max-width:220px;max-height:220px;border-radius:12px;display:block;margin:8px 0}
 button.ghost{background:#272727;color:#fff}
 main{padding:16px;max-width:1280px;margin:auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
@@ -35,6 +38,7 @@ h2{font-size:16px}
 <header>
 <h1>▶ youbyoub</h1>
 <form id="f"><input id="q" placeholder="ابحث عن فيديو أو قناة" autocomplete="off"><button>بحث</button></form>
+<label class="btn" id="camlab" title="كاميرا">📷<input type="file" id="cam" accept="image/*" capture="environment" hidden></label>
 <button class="ghost" id="keybtn" title="مفتاح API">⚙</button>
 </header>
 <main id="app"></main>
@@ -100,6 +104,30 @@ async function home(){
 }
 $('#f').onsubmit=e=>{e.preventDefault();const q=$('#q').value.trim();q?search(q):home()};
 $('#keybtn').style.display='none';
+
+let _mn=null;
+function loadJs(u){return new Promise((r,j)=>{const e=document.createElement('script');e.src=u;e.onload=r;e.onerror=()=>j(new Error('تعذر تحميل المكتبة'));document.head.appendChild(e)})}
+async function model(){
+  if(_mn) return _mn;
+  await loadJs('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+  await loadJs('https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js');
+  _mn=await mobilenet.load({version:1,alpha:1.0}); return _mn;
+}
+$('#cam').onchange=async e=>{
+  const f=e.target.files[0]; if(!f) return; e.target.value='';
+  const url=URL.createObjectURL(f);
+  app.innerHTML='<img class="snap" src="'+url+'"><p class="note">جاري تحميل النموذج وتحليل الصورة... (أول مرة قد تستغرق قليلاً)</p>';
+  try{
+    const img=new Image(); img.src=url; await img.decode();
+    const m=await model(); const r=await m.classify(img,5);
+    const names=[...new Set(r.map(x=>x.className.split(',')[0].trim()))];
+    app.innerHTML='<img class="snap" src="'+url+'"><p>تم التعرف على الصورة. اختر ما تريد البحث عنه:</p><div class="chips">'+
+      r.map(x=>'<button data-l="'+esc(x.className.split(',')[0].trim())+'">'+esc(x.className.split(',')[0].trim())+' ('+Math.round(x.probability*100)+'%)</button>').join('')+
+      '</div><p class="note">التعرف يقتصر على نحو 1000 نوع من الأشياء الشائعة وقد يخطئ. الكلمات بالإنجليزية.</p><div id="res"></div>';
+    app.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{$('#q').value=b.dataset.l;search(b.dataset.l)});
+    $('#q').value=names[0]; search(names[0]);
+  }catch(err){app.innerHTML='<div class="panel"><h2>تعذر تحليل الصورة</h2><p class="err">'+esc(err.message||err)+'</p></div>'}
+};
 home();
 </script>
 </body>
