@@ -82,7 +82,7 @@ function toggleFav(id){
   let f=favs_(); if(f.some(x=>x.id===id)) f=f.filter(x=>x.id!==id); else if(window._meta[id]) f.unshift(window._meta[id]);
   localStorage.setItem('yb_fav',JSON.stringify(f));
   document.querySelectorAll('[data-f="'+id+'"],[data-pf="'+id+'"]').forEach(e=>{const on=isFav(id);e.classList.toggle('on',on);e.textContent=e.hasAttribute('data-pf')?(on?'♥ في المفضلة':'♡ أضف للمفضلة'):(on?'♥':'♡')});
-  if(window._view==='fav') showFav();
+  if((app.querySelector('h2')||{}).textContent==='♥ المفضلة') showFav();
 }
 function addHist(id){
   const m=window._meta[id]; if(!m) return;
