@@ -34,6 +34,10 @@ main{padding:16px;max-width:1280px;margin:auto}
 .note{color:#aaa;font-size:13px}
 .err{color:#ff7a7a}
 h2{font-size:16px}
+
+nav{display:flex;gap:8px;padding:8px;border-bottom:1px solid #272727;overflow-x:auto}nav button{background:#272727;color:#fff;flex-shrink:0}nav button.on{background:#3ea6ff;color:#000}
+.card{position:relative}.fb{position:absolute;top:8px;left:8px;padding:4px 10px;font-size:18px;background:rgba(0,0,0,.65);color:#fff;border-radius:16px}.fb.on{color:#ff4d6d}
+.bar{display:flex;gap:8px;margin-top:8px}.bar button{background:#272727;color:#fff}.bar button.on{color:#ff4d6d}
 </style>
 </head>
 <body>
@@ -43,6 +47,7 @@ h2{font-size:16px}
 <label class="btn" id="camlab" title="كاميرا">📷<input type="file" id="cam" accept="image/*" capture="environment" hidden></label>
 <button class="ghost" id="keybtn" title="مفتاح API">⚙</button>
 </header>
+<nav id="nav"><button data-t="home" class="on">الرئيسية</button><button data-t="fav">♥ المفضلة</button><button data-t="hist">🕘 السجل</button></nav>
 <main id="app"></main>
 <script>
 const $=s=>document.querySelector(s), app=$('#app');
@@ -63,14 +68,44 @@ async function api(path,params){
   if(j.error) throw new Error(j.error.message||'خطأ'); return j;
 }
 function fail(e){ if(e.message==='NOKEY') return setup(); setup('خطأ من قوقل: '+e.message) }
+/*FAVHIST*/
+const LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const favs_=()=>LS('yb_fav',[]), hist_=()=>LS('yb_hist',[]);
+const isFav=id=>favs_().some(x=>x.id===id);
+window._meta={};
 function vcard(it){
   const id=it.id.videoId||it.id; const s=it.snippet;
-  return `<div class="card" data-v="${esc(id)}"><img loading="lazy" src="${esc(s.thumbnails.medium.url)}"><h3>${esc(dec(s.title))}</h3><small>${esc(s.channelTitle)}</small></div>`;
+  const m={id,title:dec(s.title),ch:s.channelTitle,th:(s.thumbnails.medium||s.thumbnails.default).url}; window._meta[id]=m;
+  return `<div class="card" data-v="${esc(id)}"><button class="fb ${isFav(id)?'on':''}" data-f="${esc(id)}" title="مفضلة">${isFav(id)?'♥':'♡'}</button><img loading="lazy" src="${esc(m.th)}"><h3>${esc(m.title)}</h3><small>${esc(m.ch)}</small></div>`;
+}
+function toggleFav(id){
+  let f=favs_(); if(f.some(x=>x.id===id)) f=f.filter(x=>x.id!==id); else if(window._meta[id]) f.unshift(window._meta[id]);
+  localStorage.setItem('yb_fav',JSON.stringify(f));
+  document.querySelectorAll('[data-f="'+id+'"],[data-pf="'+id+'"]').forEach(e=>{const on=isFav(id);e.classList.toggle('on',on);e.textContent=e.hasAttribute('data-pf')?(on?'♥ في المفضلة':'♡ أضف للمفضلة'):(on?'♥':'♡')});
+  if(window._view==='fav') showFav();
+}
+function addHist(id){
+  const m=window._meta[id]; if(!m) return;
+  const h=hist_().filter(x=>x.id!==id); h.unshift(m);
+  localStorage.setItem('yb_hist',JSON.stringify(h.slice(0,50)));
+}
+const asItem=m=>({id:m.id,snippet:{title:m.title,channelTitle:m.ch,thumbnails:{medium:{url:m.th}}}});
+function showFav(){
+  window._view='fav'; const f=favs_();
+  app.innerHTML='<h2>♥ المفضلة</h2>'+(f.length?'<div class="grid">'+f.map(m=>vcard(asItem(m))).join('')+'</div>':'<p class="note">لا توجد فيديوهات في المفضلة. اضغط ♡ على أي فيديو لحفظه.</p>');
+  bind(); scrollTo(0,0);
+}
+function showHist(){
+  window._view='hist'; const h=hist_();
+  app.innerHTML='<h2>🕘 سجل المشاهدة</h2>'+(h.length?'<div class="bar"><button id="clh">مسح السجل</button></div><br><div class="grid">'+h.map(m=>vcard(asItem(m))).join('')+'</div>':'<p class="note">لم تشاهد أي فيديو بعد.</p>');
+  const c=$('#clh'); if(c) c.onclick=()=>{localStorage.removeItem('yb_hist');showHist()};
+  bind(); scrollTo(0,0);
 }
 function ccard(it){const s=it.snippet;return `<div class="ch" data-c="${esc(it.id.channelId)}"><img src="${esc(s.thumbnails.default.url)}"><div><b>${esc(dec(s.title))}</b><br><small class="note">قناة</small></div></div>`}
 function bind(){
   app.querySelectorAll('[data-v]').forEach(e=>e.onclick=()=>play(e.dataset.v));
   app.querySelectorAll('[data-c]').forEach(e=>e.onclick=()=>channel(e.dataset.c));
+  app.querySelectorAll('[data-f]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();toggleFav(e.dataset.f)});
 }
 async function search(q){
   if(!getKey()) return setup();
@@ -92,9 +127,11 @@ async function channel(id){
     bind(); scrollTo(0,0);
   }catch(e){fail(e)}
 }
-function play(id){
+function play(id){ addHist(id);
   const p=document.createElement('div'); p.className='player';
   p.innerHTML=`<div class="frame"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
+  p.insertAdjacentHTML('beforeend','<div class="bar"><button data-pf="'+esc(id)+'" class="'+(isFav(id)?'on':'')+'">'+(isFav(id)?'♥ في المفضلة':'♡ أضف للمفضلة')+'</button></div>');
+  p.querySelector('[data-pf]').onclick=()=>toggleFav(id);
   app.querySelector('.player')?.remove(); app.prepend(p); scrollTo(0,0);
 }
 async function home(){
@@ -131,6 +168,8 @@ $('#cam').onchange=async e=>{
     showSnap(names[0]);
   }catch(err){app.innerHTML='<div class="panel"><h2>تعذر تحليل الصورة</h2><p class="err">'+esc(err.message||err)+'</p></div>'}
 };
+$('#nav').onclick=e=>{const t=e.target.dataset?.t; if(!t) return; document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x===e.target));
+  if(t==='fav') showFav(); else if(t==='hist') showHist(); else {window._view='home';$('#q').value='';home()}};
 home();
 </script>
 </body>
