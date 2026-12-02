@@ -45,6 +45,9 @@ h2{font-size:16px}
 nav{display:flex;gap:8px;padding:8px;border-bottom:1px solid #e5e5e5;overflow-x:auto}nav button{background:#f2f2f2;color:#0f0f0f;flex-shrink:0}nav button.on{background:#f00;color:#fff}
 .card{position:relative}.fb{position:absolute;top:8px;left:8px;padding:4px 10px;font-size:18px;background:rgba(0,0,0,.65);color:#fff;border-radius:16px}.fb.on{color:#f00;background:#fff}
 .bar{display:flex;gap:8px;margin-top:8px}.bar button{background:#f2f2f2;color:#0f0f0f}.bar button.on{color:#f00}
+.off{display:none;background:#fff3cd;color:#664d03;padding:8px 14px;font-size:13px;text-align:center;border-bottom:1px solid #e5e5e5}.off.on{display:block}
+.lf{display:flex;gap:10px;align-items:center;padding:10px;background:#f2f2f2;border-radius:12px;margin:8px 0}.lf .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lf small{color:#606060;display:block}.lf button{flex-shrink:0;padding:8px 12px}.lf .del{background:#e5e5e5;color:#0f0f0f}
+.lp{max-width:960px;margin:0 auto 16px}.lp video{width:100%;max-height:70vh;background:#000;border-radius:12px}.lp audio{width:100%}
 </style>
 </head>
 <body>
@@ -54,7 +57,8 @@ nav{display:flex;gap:8px;padding:8px;border-bottom:1px solid #e5e5e5;overflow-x:
 <label class="btn" id="camlab" title="كاميرا">📷<input type="file" id="cam" accept="image/*" capture="environment" hidden></label>
 <button class="ghost" id="keybtn" title="مفتاح API">⚙</button>
 </header>
-<nav id="nav"><button data-t="home" class="on">الرئيسية</button><button data-t="fav">♥ المفضلة</button><button data-t="hist">🕘 السجل</button></nav>
+<div id="off" class="off">أنت بدون إنترنت. المفضلة والسجل وملفاتك المحفوظة تعمل، أما فيديوهات يوتيوب فتحتاج إنترنت.</div>
+<nav id="nav"><button data-t="home" class="on">الرئيسية</button><button data-t="fav">♥ المفضلة</button><button data-t="hist">🕘 السجل</button><button data-t="files">📁 ملفاتي</button></nav>
 <main id="app"></main>
 <script>
 const $=s=>document.querySelector(s), app=$('#app');
@@ -74,7 +78,8 @@ async function api(path,params){
   const r=await fetch(u); const j=await r.json();
   if(j.error) throw new Error(j.error.message||'خطأ'); return j;
 }
-function fail(e){ if(e.message==='NOKEY') return setup(); setup('خطأ من قوقل: '+e.message) }
+function offMsg(){app.innerHTML='<div class="panel"><h2>لا يوجد إنترنت</h2><p>هذه الصفحة تحتاج إنترنت. تقدر تفتح المفضلة أو السجل أو ملفاتك المحفوظة وتشتغل بدون نت.</p><div class="bar"><button data-go="fav">♥ المفضلة</button><button data-go="hist">🕘 السجل</button><button data-go="files">📁 ملفاتي</button></div></div>';app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>goTab(b.dataset.go))}
+function fail(e){ if(!navigator.onLine||/fetch|network/i.test(e.message||'')) return offMsg(); if(e.message==='NOKEY') return setup(); setup('خطأ من قوقل: '+e.message) }
 /*FAVHIST*/
 const LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const favs_=()=>LS('yb_fav',[]), hist_=()=>LS('yb_hist',[]);
@@ -134,7 +139,8 @@ async function channel(id){
     bind(); scrollTo(0,0);
   }catch(e){fail(e)}
 }
-function play(id){ addHist(id);
+function play(id){ if(!navigator.onLine){app.querySelector('.player')?.remove();app.insertAdjacentHTML('afterbegin','<div class="panel player"><h2>لا يمكن تشغيل الفيديو بدون إنترنت</h2><p>فيديوهات يوتيوب تحتاج إنترنت. لتشغيل مقاطع بدون نت أضف ملفاتك الخاصة من تبويب 📁 ملفاتي.</p></div>');scrollTo(0,0);return}
+  addHist(id);
   const p=document.createElement('div'); p.className='player';
   p.innerHTML=`<div class="frame"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
   p.insertAdjacentHTML('beforeend','<div class="bar"><button data-pf="'+esc(id)+'" class="'+(isFav(id)?'on':'')+'">'+(isFav(id)?'♥ في المفضلة':'♡ أضف للمفضلة')+'</button></div>');
@@ -175,10 +181,40 @@ $('#cam').onchange=async e=>{
     showSnap(names[0]);
   }catch(err){app.innerHTML='<div class="panel"><h2>تعذر تحليل الصورة</h2><p class="err">'+esc(err.message||err)+'</p></div>'}
 };
-$('#nav').onclick=e=>{const t=e.target.dataset?.t; if(!t) return; document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x===e.target));
-  if(t==='fav') showFav(); else if(t==='hist') showHist(); else {window._view='home';$('#q').value='';home()}};
+/*LOCALFILES*/
+const DB=()=>new Promise((res,rej)=>{const r=indexedDB.open('yb_local',1);r.onupgradeneeded=()=>r.result.createObjectStore('files',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const dbAll=async()=>{const d=await DB();return new Promise((res,rej)=>{const q=d.transaction('files').objectStore('files').getAll();q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})};
+const dbPut=async o=>{const d=await DB();return new Promise((res,rej)=>{const t=d.transaction('files','readwrite');t.objectStore('files').add(o);t.oncomplete=res;t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})};
+const dbDel=async id=>{const d=await DB();return new Promise((res,rej)=>{const t=d.transaction('files','readwrite');t.objectStore('files').delete(id);t.oncomplete=res;t.onerror=()=>rej(t.error)})};
+const fmtSize=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+let _lu=null;
+async function showFiles(msg){
+  window._view='files';
+  let list=[]; try{list=await dbAll()}catch(e){msg='تعذر فتح التخزين: '+(e.message||e)}
+  app.innerHTML='<h2>📁 ملفاتي</h2><p class="note">أضف مقاطع فيديو أو صوت من جوالك. تنحفظ داخل التطبيق وتشتغل بدون إنترنت.</p>'+
+   '<div class="bar"><label class="btn" style="background:#f00;color:#fff;font-weight:600">➕ إضافة ملفات<input type="file" id="lf" accept="video/*,audio/*" multiple hidden></label></div>'+
+   (msg?'<p class="'+(/تعذر|لا/.test(msg)?'err':'note')+'">'+esc(msg)+'</p>':'')+
+   '<div id="lp"></div>'+(list.length?list.map(f=>'<div class="lf"><div class="n"><b>'+esc(f.name)+'</b><small>'+fmtSize(f.size)+' · '+(f.type.startsWith('audio')?'صوت':'فيديو')+'</small></div><button data-p="'+f.id+'">▶ تشغيل</button><button class="del" data-d="'+f.id+'">حذف</button></div>').join(''):'<p class="note">لا توجد ملفات بعد.</p>');
+  $('#lf').onchange=async e=>{
+    const fs=[...e.target.files]; e.target.value=''; let ok=0,bad='';
+    for(const f of fs){try{await dbPut({name:f.name,type:f.type||'video/mp4',size:f.size,added:Date.now(),blob:f});ok++}catch(err){bad='تعذر حفظ "'+f.name+'" (المساحة ممتلئة أو الملف كبير).';break}}
+    try{navigator.storage?.persist?.()}catch(e){}
+    showFiles(bad||('تمت إضافة '+ok+' ملف.'));
+  };
+  app.querySelectorAll('[data-p]').forEach(b=>b.onclick=async()=>{
+    const f=list.find(x=>x.id==b.dataset.p); if(_lu) URL.revokeObjectURL(_lu); _lu=URL.createObjectURL(f.blob);
+    const tag=f.type.startsWith('audio')?'audio':'video';
+    $('#lp').innerHTML='<div class="lp"><'+tag+' controls autoplay playsinline src="'+_lu+'"></'+tag+'><p><b>'+esc(f.name)+'</b></p></div>'; scrollTo(0,0);
+  });
+  app.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(confirm('حذف هذا الملف من التطبيق؟')){await dbDel(+b.dataset.d);showFiles('تم الحذف.')}});
+}
+function goTab(t){document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
+  if(t==='fav') showFav(); else if(t==='hist') showHist(); else if(t==='files') showFiles(); else {window._view='home';$('#q').value='';home()}}
+$('#nav').onclick=e=>{const t=e.target.dataset?.t; if(!t) return; goTab(t)};
+const offUI=()=>$('#off').classList.toggle('on',!navigator.onLine);
+addEventListener('online',offUI);addEventListener('offline',offUI);offUI();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
-home();
+if(navigator.onLine) home(); else goTab(favs_().length?'fav':'files');
 </script>
 </body>
 </html>
