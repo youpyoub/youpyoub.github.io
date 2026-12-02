@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مشغّل فيديو</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#0f0f0f;color:#f1f1f1}
+header{position:sticky;top:0;background:#0f0f0f;padding:10px 14px;display:flex;gap:8px;align-items:center;border-bottom:1px solid #272727;z-index:5}
+header h1{font-size:18px;margin:0 0 0 8px;white-space:nowrap}@media(max-width:500px){header h1{display:none}}
+form{flex:1;display:flex;gap:6px}
+input{flex:1;min-width:0;padding:10px 14px;border-radius:20px;border:1px solid #303030;background:#121212;color:#fff;font-size:15px}
+button{padding:10px 16px;border-radius:20px;border:0;background:#3ea6ff;color:#000;font-weight:600;cursor:pointer;font-size:14px}
+button.ghost{background:#272727;color:#fff}
+main{padding:16px;max-width:1280px;margin:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+.card{cursor:pointer}
+.card img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:#222}
+.card h3{font-size:14px;margin:8px 0 2px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card small{color:#aaa}
+.ch{display:flex;gap:12px;align-items:center;padding:10px;background:#181818;border-radius:12px;cursor:pointer}
+.ch img{width:56px;height:56px;border-radius:50%}
+.player{max-width:960px;margin:0 auto 20px}
+.player .frame{position:relative;padding-top:56.25%;background:#000;border-radius:12px;overflow:hidden}
+.player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.panel{max-width:520px;margin:40px auto;background:#181818;padding:20px;border-radius:14px;line-height:1.8}
+.panel input{width:100%;margin:10px 0}
+.note{color:#aaa;font-size:13px}
+.err{color:#ff7a7a}
+h2{font-size:16px}
+</style>
+</head>
+<body>
+<header>
+<h1>▶ مشغّل</h1>
+<form id="f"><input id="q" placeholder="ابحث عن فيديو أو قناة" autocomplete="off"><button>بحث</button></form>
+<button class="ghost" id="keybtn" title="مفتاح API">⚙</button>
+</header>
+<main id="app"></main>
+<script>
+const $=s=>document.querySelector(s), app=$('#app');
+const API='https://www.googleapis.com/youtube/v3/';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const getKey=()=>localStorage.getItem('yt_key')||'';
+function setup(msg){
+  app.innerHTML=`<div class="panel"><h2>أدخل مفتاح YouTube API</h2>
+  <p class="note">المفتاح يُحفظ في متصفحك فقط ولا يُرسل لأي جهة غير قوقل.</p>
+  ${msg?`<p class="err">${esc(msg)}</p>`:''}
+  <input id="k" placeholder="AIza..." value="${esc(getKey())}" dir="ltr">
+  <button id="ks">حفظ</button></div>`;
+  $('#ks').onclick=()=>{localStorage.setItem('yt_key',$('#k').value.trim());home()};
+}
+async function api(path,params){
+  const k=getKey(); if(!k) throw new Error('NOKEY');
+  const u=new URL(API+path); Object.entries({...params,key:k}).forEach(([a,b])=>u.searchParams.set(a,b));
+  const r=await fetch(u); const j=await r.json();
+  if(j.error) throw new Error(j.error.message||'خطأ'); return j;
+}
+function fail(e){ if(e.message==='NOKEY') return setup(); setup('خطأ من قوقل: '+e.message) }
+function vcard(it){
+  const id=it.id.videoId||it.id; const s=it.snippet;
+  return `<div class="card" data-v="${esc(id)}"><img loading="lazy" src="${esc(s.thumbnails.medium.url)}"><h3>${esc(s.title)}</h3><small>${esc(s.channelTitle)}</small></div>`;
+}
+function ccard(it){const s=it.snippet;return `<div class="ch" data-c="${esc(it.id.channelId)}"><img src="${esc(s.thumbnails.default.url)}"><div><b>${esc(s.title)}</b><br><small class="note">قناة</small></div></div>`}
+function bind(){
+  app.querySelectorAll('[data-v]').forEach(e=>e.onclick=()=>play(e.dataset.v));
+  app.querySelectorAll('[data-c]').forEach(e=>e.onclick=()=>channel(e.dataset.c));
+}
+async function search(q){
+  if(!getKey()) return setup();
+  app.innerHTML='<p class="note">جاري البحث...</p>';
+  try{
+    const [v,c]=await Promise.all([
+      api('search',{part:'snippet',q,type:'video',maxResults:24,safeSearch:'moderate'}),
+      api('search',{part:'snippet',q,type:'channel',maxResults:3})]);
+    app.innerHTML=(c.items.length?`<h2>قنوات</h2><div class="grid">${c.items.map(ccard).join('')}</div>`:'')+
+      `<h2>فيديوهات</h2><div class="grid">${v.items.map(vcard).join('')}</div>`;
+    bind();
+  }catch(e){fail(e)}
+}
+async function channel(id){
+  try{
+    const [c,v]=await Promise.all([api('channels',{part:'snippet',id}),
+      api('search',{part:'snippet',channelId:id,type:'video',order:'date',maxResults:24})]);
+    app.innerHTML=`<h2>${esc(c.items[0]?.snippet.title)}</h2><div class="grid">${v.items.map(vcard).join('')}</div>`;
+    bind(); scrollTo(0,0);
+  }catch(e){fail(e)}
+}
+function play(id){
+  const p=document.createElement('div'); p.className='player';
+  p.innerHTML=`<div class="frame"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
+  app.querySelector('.player')?.remove(); app.prepend(p); scrollTo(0,0);
+}
+async function home(){
+  if(!getKey()) return setup();
+  app.innerHTML='<p class="note">جاري التحميل...</p>';
+  try{
+    const j=await api('videos',{part:'snippet',chart:'mostPopular',maxResults:24,regionCode:'OM'});
+    app.innerHTML=`<h2>الأكثر مشاهدة</h2><div class="grid">${j.items.map(vcard).join('')}</div>`;bind();
+  }catch(e){fail(e)}
+}
+$('#f').onsubmit=e=>{e.preventDefault();const q=$('#q').value.trim();q?search(q):home()};
+$('#keybtn').onclick=()=>setup();
+home();
+</script>
+</body>
+</html>
