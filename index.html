@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>youbyoub</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f0f0f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="youbyoub">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate"><meta http-equiv="Pragma" content="no-cache">
 <style>
 /*MOBILEFIX*/header{padding:10px 8px;gap:6px}form{min-width:0}form input{width:0;min-width:0}form button,.btn,button.ghost{flex-shrink:0}.btn{padding:10px 12px}form button{padding:10px 12px}
@@ -170,6 +177,7 @@ $('#cam').onchange=async e=>{
 };
 $('#nav').onclick=e=>{const t=e.target.dataset?.t; if(!t) return; document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x===e.target));
   if(t==='fav') showFav(); else if(t==='hist') showHist(); else {window._view='home';$('#q').value='';home()}};
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 home();
 </script>
 </body>
