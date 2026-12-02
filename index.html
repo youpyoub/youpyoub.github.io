@@ -45,6 +45,7 @@ h2{font-size:16px}
 <script>
 const $=s=>document.querySelector(s), app=$('#app');
 const API='https://www.googleapis.com/youtube/v3/';
+const dec=t=>{const x=document.createElement('textarea');x.innerHTML=String(t??'');return x.value};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const BUILTIN_KEY='AIzaSyDSpfndFU6-c1zgqcLOsc8oOQTK5P8d1pk';
 localStorage.removeItem('yt_key');
@@ -62,9 +63,9 @@ async function api(path,params){
 function fail(e){ if(e.message==='NOKEY') return setup(); setup('خطأ من قوقل: '+e.message) }
 function vcard(it){
   const id=it.id.videoId||it.id; const s=it.snippet;
-  return `<div class="card" data-v="${esc(id)}"><img loading="lazy" src="${esc(s.thumbnails.medium.url)}"><h3>${esc(s.title)}</h3><small>${esc(s.channelTitle)}</small></div>`;
+  return `<div class="card" data-v="${esc(id)}"><img loading="lazy" src="${esc(s.thumbnails.medium.url)}"><h3>${esc(dec(s.title))}</h3><small>${esc(s.channelTitle)}</small></div>`;
 }
-function ccard(it){const s=it.snippet;return `<div class="ch" data-c="${esc(it.id.channelId)}"><img src="${esc(s.thumbnails.default.url)}"><div><b>${esc(s.title)}</b><br><small class="note">قناة</small></div></div>`}
+function ccard(it){const s=it.snippet;return `<div class="ch" data-c="${esc(it.id.channelId)}"><img src="${esc(s.thumbnails.default.url)}"><div><b>${esc(dec(s.title))}</b><br><small class="note">قناة</small></div></div>`}
 function bind(){
   app.querySelectorAll('[data-v]').forEach(e=>e.onclick=()=>play(e.dataset.v));
   app.querySelectorAll('[data-c]').forEach(e=>e.onclick=()=>channel(e.dataset.c));
@@ -121,11 +122,11 @@ $('#cam').onchange=async e=>{
     const img=new Image(); img.src=url; await img.decode();
     const m=await model(); const r=await m.classify(img,5);
     const names=[...new Set(r.map(x=>x.className.split(',')[0].trim()))];
-    app.innerHTML='<img class="snap" src="'+url+'"><p>تم التعرف على الصورة. اختر ما تريد البحث عنه:</p><div class="chips">'+
+    window._snap='<img class="snap" src="'+url+'"><p>تم التعرف على الصورة. اختر ما تريد البحث عنه:</p><div class="chips">'+
       r.map(x=>'<button data-l="'+esc(x.className.split(',')[0].trim())+'">'+esc(x.className.split(',')[0].trim())+' ('+Math.round(x.probability*100)+'%)</button>').join('')+
-      '</div><p class="note">التعرف يقتصر على نحو 1000 نوع من الأشياء الشائعة وقد يخطئ. الكلمات بالإنجليزية.</p><div id="res"></div>';
-    app.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{$('#q').value=b.dataset.l;search(b.dataset.l)});
-    $('#q').value=names[0]; search(names[0]);
+      '</div><p class="note">التعرف يقتصر على نحو 1000 نوع من الأشياء الشائعة وقد يخطئ. الكلمات بالإنجليزية.</p>';
+    window.showSnap=async l=>{$('#q').value=l;await search(l);app.insertAdjacentHTML('afterbegin',window._snap);app.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>showSnap(b.dataset.l));scrollTo(0,0)};
+    showSnap(names[0]);
   }catch(err){app.innerHTML='<div class="panel"><h2>تعذر تحليل الصورة</h2><p class="err">'+esc(err.message||err)+'</p></div>'}
 };
 home();
