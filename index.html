@@ -42,7 +42,8 @@ h2{font-size:16px}
 const $=s=>document.querySelector(s), app=$('#app');
 const API='https://www.googleapis.com/youtube/v3/';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const getKey=()=>localStorage.getItem('yt_key')||'';
+const BUILTIN_KEY='AIzaSyDSpfndFU6-c1zgqcLOsc8oOQTK5P8d1pk';
+const getKey=()=>localStorage.getItem('yt_key')||BUILTIN_KEY;
 function setup(msg){
   app.innerHTML=`<div class="panel"><h2>أدخل مفتاح YouTube API</h2>
   <p class="note">المفتاح يُحفظ في متصفحك فقط ولا يُرسل لأي جهة غير قوقل.</p>
