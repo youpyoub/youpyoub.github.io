@@ -1,16 +1,16 @@
 {
   "id": "./",
-  "name": "youbyoub",
-  "short_name": "youbyoub",
-  "description": "youbyoub",
+  "name": "youpyoub",
+  "short_name": "youpyoub",
+  "description": "youpyoub",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0f0f0f",
-  "theme_color": "#0f0f0f",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     {
       "src": "icon-192.png",
