@@ -43,14 +43,11 @@ const $=s=>document.querySelector(s), app=$('#app');
 const API='https://www.googleapis.com/youtube/v3/';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const BUILTIN_KEY='AIzaSyDSpfndFU6-c1zgqcLOsc8oOQTK5P8d1pk';
-const getKey=()=>localStorage.getItem('yt_key')||BUILTIN_KEY;
+localStorage.removeItem('yt_key');
+const getKey=()=>BUILTIN_KEY;
 function setup(msg){
-  app.innerHTML=`<div class="panel"><h2>أدخل مفتاح YouTube API</h2>
-  <p class="note">المفتاح يُحفظ في متصفحك فقط ولا يُرسل لأي جهة غير قوقل.</p>
-  ${msg?`<p class="err">${esc(msg)}</p>`:''}
-  <input id="k" placeholder="AIza..." value="${esc(getKey())}" dir="ltr">
-  <button id="ks">حفظ</button></div>`;
-  $('#ks').onclick=()=>{localStorage.setItem('yt_key',$('#k').value.trim());home()};
+  app.innerHTML=`<div class="panel"><h2>تعذر التحميل</h2>${msg?`<p class="err">${esc(msg)}</p>`:''}<button id="ks">إعادة المحاولة</button></div>`;
+  $('#ks').onclick=()=>home();
 }
 async function api(path,params){
   const k=getKey(); if(!k) throw new Error('NOKEY');
@@ -102,7 +99,7 @@ async function home(){
   }catch(e){fail(e)}
 }
 $('#f').onsubmit=e=>{e.preventDefault();const q=$('#q').value.trim();q?search(q):home()};
-$('#keybtn').onclick=()=>setup();
+$('#keybtn').style.display='none';
 home();
 </script>
 </body>
