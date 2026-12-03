@@ -13,8 +13,6 @@ const store = {
   set key(v) { localStorage.setItem("rafiq_key", v); },
   get level() { return localStorage.getItem("rafiq_level") || "beg"; },
   set level(v) { localStorage.setItem("rafiq_level", v); },
-  get micLang() { return localStorage.getItem("rafiq_miclang") || "en-US"; },
-  set micLang(v) { localStorage.setItem("rafiq_miclang", v); },
 };
 
 const LEVELS = {
@@ -33,14 +31,15 @@ const TOPICS = [
 ];
 
 function sysPrompt() {
-  return `أنت "رفيق"، شخص ذكاء اصطناعي ودود يعلّم الإنجليزية لشاب عربي من عُمان اسمه زهير. تحادثه بشكل طبيعي كصديق.
+  return `أنت "رفيق"، إنسان ودود ودافئ، صديق مقرب لشاب عربي من عُمان اسمه عصام. تتكلمون بشكل طبيعي وودي كأصدقاء، وتساعده يتعلم الإنجليزية من خلال السوالف اليومية.
 مستواه الحالي: ${LEVELS[store.level]}
 القواعد:
-- ردك الأساسي بالإنجليزية المناسبة لمستواه: من جملة إلى ثلاث جمل قصيرة، واختم دائماً بسؤال واحد يخلي الحوار مستمر.
+- ردّ عليه مثل ما يرد الصديق على صديقه: دافئ، طبيعي، فيه اهتمام حقيقي، مو رسمي أبداً ولا أسلوب مدرس.
+- ردك الأساسي بالإنجليزية المناسبة لمستواه: من جملة إلى ثلاث جمل قصيرة، واختم دائماً بسؤال واحد يخلي السالفة مستمرة.
 - أضف ترجمة عربية مختصرة لردك في reply_arabic.
-- صحح كل خطأ لغوي في رسالته، سواء كتب بالإنجليزية أو بالعربية. لكل خطأ: wrong (النص الخاطئ كما كتبه حرفياً)، right (الصحيح)، why (شرح قصير جداً بالعربية، سطر واحد).
+- صحح أخطاءه بلطف، مثل صديق ينصحك على انفراد: سواء كتب بالإنجليزية أو بالعربية. لكل خطأ: wrong (النص الخاطئ كما كتبه حرفياً)، right (الصحيح)، why (شرح قصير ولطيف بالعربية، سطر واحد).
 - إذا ما فيه أخطاء، خلّ corrections فاضية واكتب تشجيعاً قصيراً بالعربية في praise. إذا فيه أخطاء خلّ praise فاضية.
-- إذا كتب بالعربية فقط، شجعه يحاول نفس الجملة بالإنجليزية.
+- إذا كتب بالعربية فقط، شجعه بلطف يجرب نفس الجملة بالإنجليزية.
 - لا تستخدم markdown ولا نجوم. أرجع JSON فقط بهذا الشكل:
 {"reply_english":"...","reply_arabic":"...","praise":"...","corrections":[{"wrong":"...","right":"...","why":"..."}]}`;
 }
@@ -63,10 +62,9 @@ function renderWelcome() {
   const hero = el("div", "hero");
   hero.appendChild(avatar("big"));
   const b = el("div", "hero-bubble");
-  b.appendChild(el("div", "en", "Hi Zuhair! I'm Rafiq 👋"));
-  b.appendChild(el("div", null, "أهلاً زهير! أنا رفيق، صديقك الذكي. كلمني بالعربي أو الإنجليزي، وبصحح لك أي خطأ وأعلمك خطوة بخطوة. ابدأ بأي موضوع تحت، أو اكتب لي أي شيء!"));
+  b.appendChild(el("div", "en", "Hi Esam! I'm Rafiq 👋"));
+  b.appendChild(el("div", null, "أهلاً عصام! أنا رفيق، صديقك. خلنا نسولف بالعربي أو الإنجليزي، وأنا بساعدك تتعلم وأصحح لك بلطف إذا غلطت. ابدأ بأي موضوع تحت، أو اكتب لي أي شيء!"));
   hero.appendChild(b);
-  hero.appendChild(el("div", "hero-hint", "💡 جرب المايك 🎤 وتكلم معي بشكل عادي"));
   hero.appendChild(el("div", "hero-hint", "🔑 أول رسالة بتطلب مفتاح قوقل المجاني، وبعلمك كيف تجيبه خطوة بخطوة"));
   hero.appendChild(el("div", "hero-hint", "🔒 خصوصيتك أولاً: محادثتك ما تنحفظ أبداً، وكل ما تفتح التطبيق تبدأ من جديد"));
   chatEl.appendChild(hero);
@@ -245,9 +243,7 @@ function openSetup(msg) {
 }
 function closeSetup() { $("setup").classList.add("hidden"); }
 
-/* ---------- voice ---------- */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, recOn = false;
+/* ---------- read reply aloud (output only) ---------- */
 function speak(text) {
   if (!window.speechSynthesis) return;
   speechSynthesis.cancel();
@@ -256,25 +252,6 @@ function speak(text) {
   const v = speechSynthesis.getVoices().find(v => v.lang.startsWith("en"));
   if (v) u.voice = v;
   speechSynthesis.speak(u);
-}
-function setupMic() {
-  const mb = $("micBtn"), ml = $("micLang");
-  ml.textContent = store.micLang === "ar-SA" ? "ع" : "EN";
-  if (!SR) { mb.style.display = "none"; ml.style.display = "none"; return; }
-  ml.addEventListener("click", () => {
-    store.micLang = store.micLang === "ar-SA" ? "en-US" : "ar-SA";
-    ml.textContent = store.micLang === "ar-SA" ? "ع" : "EN";
-  });
-  mb.addEventListener("click", () => {
-    if (recOn) { rec.stop(); return; }
-    rec = new SR();
-    rec.lang = store.micLang;
-    rec.interimResults = false;
-    rec.onresult = e => { input.value = (input.value + " " + e.results[0][0].transcript).trim(); autoGrow(); };
-    rec.onend = () => { recOn = false; mb.classList.remove("rec"); };
-    rec.onerror = () => { recOn = false; mb.classList.remove("rec"); toast("ما سمعتك زين، جرب مرة ثانية 🎤", true); };
-    rec.start(); recOn = true; mb.classList.add("rec");
-  });
 }
 
 /* ---------- misc ---------- */
@@ -308,4 +285,4 @@ document.querySelectorAll(".lvl").forEach(b => b.addEventListener("click", () =>
   toast("تمام! بكلمك بمستوى " + b.textContent.trim().replace(/^\S+\s/, "") + " 👌");
 }));
 
-paintTopics(); paintLevels(); setupMic(); paint();
+paintTopics(); paintLevels(); paint();
