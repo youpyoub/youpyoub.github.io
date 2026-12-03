@@ -448,6 +448,86 @@ function parseCommand(raw) {
   if (project.pal && !jobs.includes('design')) jobs.push('design');
   return { jobs, f };
 }
+// ===== Live dispatch =====
+const LIVE = { items: {}, timer: null, t0: 0, subs: [] };
+function liveRun(jobs) {
+  if (LIVE.timer) clearInterval(LIVE.timer);
+  LIVE.items = {}; LIVE.t0 = performance.now(); project.done = []; saveProject();
+  jobs.forEach((id, i) => { LIVE.items[id] = { start: 0.35 + i * 0.3, dur: 1.5 + ((id.length * 7 + i * 5) % 9) / 6, p: 0, done: false }; });
+  LIVE.timer = setInterval(liveTick, 70); liveTick();
+}
+function liveTick() {
+  const s = (performance.now() - LIVE.t0) / 1000; let all = true;
+  for (const id in LIVE.items) {
+    const it = LIVE.items[id]; if (it.done) continue;
+    it.p = Math.max(0, Math.min(1, (s - it.start) / it.dur));
+    if (it.p >= 1) { it.done = true; it.at = s; if (!project.done.includes(id)) project.done.push(id); saveProject(); } else all = false;
+  }
+  LIVE.sec = s; LIVE.all = all;
+  LIVE.subs = LIVE.subs.filter(fn => fn(s) !== false);
+  if (all) { clearInterval(LIVE.timer); LIVE.timer = null; }
+}
+function liveStatus(it, id) {
+  if (!it) return 'بانتظار الأمر';
+  if (it.done) return 'جاهز ✓';
+  if (it.p <= 0) return 'استلم الأمر...';
+  const w = ['يقرأ الأمر', 'يشتغل على المهمة', 'يكتب الناتج', 'يراجع'];
+  return w[Math.min(3, Math.floor(it.p * 4))] + '...';
+}
+function deliverable(id) {
+  const T = project.topic || 'موضوع الأمر', nm = project.name || '', n = x => Math.round(x);
+  const cap = [`${T} 😄 وش رأيكم؟ اكتبوا لي بالتعليقات!`, `${T}. كل خطوة تقربك من هدفك، ابدأ الحين 💪`, `يسعدنا أن نقدم لكم: ${T}. للمزيد تابعونا.`].join('\n\n');
+  const D = {
+    excel: ['جدول حسابات جاهز', 'البند\tالمبلغ\nالإيجار\t\nالطعام\t\nالمواصلات\t\nالفواتير\t\nأخرى\t\nالإجمالي\t=SUM(B2:B6)\n\nانسخه والصقه في إكسل أو جوجل شيتس.'],
+    word: ['مسودة مستند', `بسم الله الرحمن الرحيم\n\nالموضوع: ${T}\n\nتحية طيبة،\nأتقدم إليكم بخصوص الموضوع أعلاه، وأرجو التكرم بالنظر فيه.\n\nوتفضلوا بقبول فائق الاحترام.\n${nm ? 'مقدمه: ' + nm : 'الاسم: ........'}\nالتاريخ: ........`],
+    design: ['ملف التصميم', project.pal ? `ألوان الصورة: خلفية ${project.pal.bg}، نص ${project.pal.fg}، وألوان إضافية ${project.pal.colors.join(' ')}.\nافتح مكتب ليلى لتطبيقها على سيرة أو بوستر.` : `عنوان البوستر: ${T}\nاقتراح: خلفية بلون واحد، عنوان كبير، سطر صغير للتفاصيل.\nافتح مكتب ليلى تصمم السيرة أو البوستر وتنزله PDF.`],
+    social: ['كابشنات جاهزة', cap],
+    coach: (() => { const Tk = +project.dist || 10, wk = Tk === 5 ? 8 : Tk === 10 ? 10 : Tk === 21 ? 12 : 16, st = Math.max(2, Math.round(Tk * .35)); return ['خطة جري ' + Tk + ' كم', `المدة: ${wk} أسبوعا، 3 أيام جري في الأسبوع.\nالأسبوع 1: جري خفيف + جري طويل ${st} كم\nالأسبوع ${Math.ceil(wk / 2)}: جري طويل ${Math.round(Tk * .65)} كم\nالأسبوع ${wk}: أسبوع السباق\n\nخطة عامة وليست طبية. الخطة الكاملة في مكتب سالم.`]; })(),
+    writer: ['مسودة رسالة', `السلام عليكم،\n\nأكتب لكم بخصوص: ${T}.\nأرجو منكم إفادتي بما يلزم، وأنا جاهز لأي معلومة إضافية.\n\nشكرا لكم،\n${nm || '........'}`],
+    acc: (() => { const I = +project.income; return ['ميزانية شهرية', I ? `الدخل: ${I}\nاحتياجات (50%): ${n(I * .5)}\nرغبات (30%): ${n(I * .3)}\nادخار (20%): ${n(I * .2)}` : 'ما ذكرت الراتب في الأمر. اكتب مثلا: راتبي 600 وأعطيك الميزانية بقاعدة 50/30/20.']; })(),
+    travel: ['ميزانية الرحلة', `المدة: ${project.days || '5'} أيام، ${Math.max(0, (+project.days || 5) - 1)} ليالي.\nبنود الميزانية: التذكرة + الفندق × الليالي + مصروف يومي × الأيام.\nأدخل الأسعار في مكتب ريم ويطلع الإجمالي.`],
+    career: ['أسئلة المقابلة', (QS.gen || []).slice(0, 3).map((q, i) => (i + 1) + '. ' + q).join('\n') + '\n\nأجب بطريقة STAR.'],
+    tech: ['خطوات الفحص الأولى', (KB[0] ? KB[0].t + ':\n' + KB[0].s.map((x, i) => (i + 1) + '. ' + x).join('\n') : '')],
+    meet: ['محضر اجتماع', `الموضوع: ${T}\nالتاريخ: ........\nالحضور: ........\n\nجدول الأعمال:\n1. ........\n\nالقرارات:\n- ........\n\nالمهام (من / ماذا / متى):\n- ........`],
+    focus: ['جلسة تركيز', `جلسة بومودورو: 25 دقيقة عمل على "${T}" ثم 5 دقائق راحة، كرر 4 مرات ثم راحة طويلة.\nالمؤقت الجاهز في مكتب يوسف.`]
+  };
+  if (D[id]) return D[id];
+  if (SANAD[id]) return ['دليل خدمات سند: ' + SANAD[id].title, SANAD[id].items.slice(0, 3).map(s => '• ' + s.n + ': ' + s.w + '\n  تحتاج عادة: ' + s.q).join('\n') + '\n\nدليل فقط، ولا ينفذ معاملة.'];
+  return ['ناتج', T];
+}
+function liveBoard() {
+  const wrap = h('div', { class: 'live' }); const rows = {};
+  const bar = h('div', { class: 'lbar' }, h('i')); const cnt = h('b', {}, ''); const tm = h('span', { class: 'sub' }, '');
+  const head = h('div', { class: 'lhead' }, h('div', {}, cnt), tm, bar);
+  wrap.append(head);
+  let lastD = null;
+  DEPTS.flatMap(d => d.emps.filter(i => project.jobs.includes(i)).map(i => [d, i])).forEach(([d, id]) => {
+    if (d !== lastD) { lastD = d; const hd = h('div', { class: 'ldept' }, d.name); hd.style.borderColor = d.color; hd.style.color = d.color; wrap.append(hd); }
+    const e = EMPS.find(x => x.id === id); const av = h('span', { class: 'lav' }, e.n[0]); av.style.background = ECOLORS[id] || '#6b2fc9';
+    const st = h('span', { class: 'lst' }, ''); const pb = h('div', { class: 'lbar sm' }, h('i')); const slot = h('div');
+    const row = h('div', { class: 'lrow' }, h('div', { class: 'ltop' }, av, h('div', { class: 'lname' }, h('b', {}, e.n), h('small', {}, e.r)), st), pb, slot);
+    rows[id] = { row, av, st, pb, slot, shown: false }; wrap.append(row);
+  });
+  const upd = s => {
+    let d = 0; const m = project.jobs.length;
+    project.jobs.forEach(id => {
+      const R = rows[id], it = LIVE.items[id]; const fin = (it && it.done) || (!it && project.done.includes(id)); if (fin) d++;
+      const p = fin ? 1 : it ? it.p : 0; R.pb.firstChild.style.width = Math.round(p * 100) + '%';
+      R.st.textContent = fin ? 'جاهز ✓' : liveStatus(it, id); R.row.classList.toggle('on', !fin && it && it.p > 0); R.row.classList.toggle('fin', !!fin);
+      if (fin && !R.shown) {
+        R.shown = true; const [t, body] = deliverable(id);
+        R.slot.append(h('div', { class: 'ldone' }, h('h4', {}, '📄 ' + t), h('div', { class: 'paper pre' }, body), h('div', { class: 'row' }, copyBtn(() => body), btn('نزّل', () => download(t + '.txt', 'text/plain', body), 'small'), btn('افتح مكتبه', () => show(id), 'small primary'))));
+      }
+    });
+    cnt.textContent = d === m ? `✅ أنجزوا كل المهام: ${m} من ${m}` : `⚙️ شغالين الحين: أنجزوا ${d} من ${m}`;
+    head.firstChild.style.color = d === m ? '#0d7a6b' : '#6b2fc9';
+    bar.firstChild.style.width = Math.round(d / m * 100) + '%';
+    tm.textContent = LIVE.timer ? `الوقت: ${(s || 0).toFixed(1)} ث` : (d === m && LIVE.sec ? `خلصوا في ${LIVE.sec.toFixed(1)} ثانية` : '');
+    return document.body.contains(wrap) || !s ? true : false;
+  };
+  upd(0); LIVE.subs.push(upd);
+  return wrap;
+}
 function managerPanel() {
   const out = h('div'); const imgOut = h('div');
   const t = voiceText('أمر المدير (اكتب أو قل ما تحتاجه)', project.text, v => { project.text = v; }, 4);
@@ -456,16 +536,17 @@ function managerPanel() {
   const drawImg = url => imgOut.replaceChildren(...[url ? h('img', { class: 'shot', src: url, alt: 'صورة الأمر' }) : null, project.pal ? h('div', { class: 'swatches' }, project.pal.colors.map(c => h('span', { style: 'background:' + c }, c))) : null, project.pal ? h('p', { class: 'sub' }, 'المدير أخذ ألوان الصورة وسيعطيها للمصممة.') : null].filter(Boolean));
   const board = () => {
     const { jobs, f } = parseCommand(project.text || ''); Object.assign(project, { topic: (project.text || '').trim().slice(0, 90), name: f.name || project.name, dist: f.dist || '', days: f.days || '', income: f.income || '', jobs, done: [] }); saveProject();
+    if (project.jobs.length) liveRun(project.jobs);
     drawBoard();
   };
   const drawBoard = () => {
     if (!project.text.trim() && !project.pal) { out.replaceChildren(note('اكتب أمرا أولا', 'مثال: اعمل لي بوست عن ماراثون الجري وخطة تدريب 10 كم.')); return; }
     if (!project.jobs.length) { out.replaceChildren(note('ما عرفت القسم', 'اذكر كلمات مثل: إكسل، خطاب، سيرة، بوست، تدريب جري، ميزانية، سفر، مقابلة، عطل، اجتماع، مؤقت. أو اختر الموظف من الهيكل.')); return; }
     const detail = { excel: 'يجهز جدولا لحساباتك', word: 'يجهز مستندا بموضوع الأمر', design: project.pal ? 'يصمم بألوان صورتك' : 'يجهز التصميم أو السيرة', social: 'يجهز كابشنات بموضوع الأمر', coach: project.dist ? 'يجهز خطة ' + project.dist + ' كم' : 'يجهز خطة تدريب', writer: 'يجهز رسالة بموضوع الأمر', acc: project.income ? 'يبدأ ميزانية بدخل ' + project.income : 'يجهز ميزانية', travel: project.days ? 'ميزانية رحلة ' + project.days + ' أيام' : 'ميزانية رحلة', career: 'يجهز أسئلة مقابلة وقائمة سيرة', tech: 'يعطيك خطوات الفحص الأولى', meet: 'يجهز محضر وجدول الاجتماع', focus: 'يشغل لك مؤقت تركيز', sid: 'يعرض خدمات الهوية ومتطلباتها', smun: 'يعرض خدمات البلدية والمرافق', stax: 'يعرض خدمات الضرائب والتجارة والعمل', sfin: 'يعرض خدمات المستهلك والمالية والتأمين' };
-    out.replaceChildren(h('h2', {}, 'توزيع المدير'), h('p', { class: 'sub' }, 'المدير قرأ أمرك ووزعه على ' + project.jobs.length + ' قسم. كل قسم يفتح ومعه معلومات الأمر جاهزة، والكل يقرأ نفس ملف المشروع.'),
+    out.replaceChildren(h('h2', {}, 'توزيع المدير'), h('p', { class: 'sub' }, 'المدير قرأ أمرك ووزعه على ' + project.jobs.length + ' موظف. كل واحد يشتغل على نصيبه ويطلع ناتجه تحت اسمه، والكل يقرأ نفس ملف المشروع.'),
       facts([['الموضوع', project.topic || '-'], ['الاسم', project.name || '-'], ['ألوان الصورة', project.pal ? project.pal.bg : '-']]),
-      ...project.jobs.map((id, n) => { const e = EMPS.find(x => x.id === id); const dn = project.done.includes(id); return h('div', { class: 'paper' }, h('h3', {}, `${n + 1}. ${e.n} - ${e.r}`), h('p', { class: dn ? 'done' : '' }, detail[id] || e.d), h('div', { class: 'row' }, btn('افتح مكتبه', () => show(id), 'small primary'), btn(dn ? 'تراجع' : 'تم', () => { const i = project.done.indexOf(id); if (i >= 0) project.done.splice(i, 1); else project.done.push(id); saveProject(); drawBoard(); }, 'small'))); }),
-      h('p', { class: 'sub' }, `أنجزت ${project.done.length} من ${project.jobs.length}.`));
+      liveBoard(), h('div', { class: 'row' }, btn('📹 شوفهم في الكاميرا', () => show('cam'), 'small primary')),
+      h('p', { class: 'sub' }, 'الناتج مسودات جاهزة من قوالب الأدوات، ويفتح لك كل موظف مكتبه تكمل وتعدل. ما في ذكاء اصطناعي.'));
   };
   drawImg(null); if (project.jobs.length) drawBoard();
   return h('div', {}, h('h2', {}, 'أعطِ المدير أمرك'), t.el, h('div', { class: 'row' }, btn('📷 أضف صورة', () => file.click(), 'small')), file, imgOut,
@@ -507,6 +588,8 @@ function deskCluster(cx, cy, emp, delay) {
     sv('text', { x: cx, y: cy + 45, 'text-anchor': 'middle', 'font-size': 13, fill: '#fff', style: 'pointer-events:none' }, emp.n[0]),
     sv('text', { x: cx, y: cy + 82, 'text-anchor': 'middle', 'font-size': 13, fill: '#1f2937' }, emp.n),
     hasJob ? sv('circle', { cx: cx + 40, cy: cy + 18, r: 6, fill: '#16a34a', 'class': 'cam-live' }) : null,
+    sv('rect', { x: cx - 36, y: cy + 90, width: 72, height: 7, rx: 3, fill: '#e5e7eb', 'class': 'rb-' + emp.id, style: 'display:' + (project.jobs.includes(emp.id) ? 'block' : 'none') }),
+    sv('rect', { x: cx - 36, y: cy + 90, width: isDone ? 72 : 0, height: 7, rx: 3, fill: isDone ? '#0d9488' : '#16a34a', 'class': 'rf-' + emp.id, style: 'display:' + (project.jobs.includes(emp.id) ? 'block' : 'none') }),
     isDone ? sv('circle', { cx: cx + 40, cy: cy + 18, r: 6, fill: '#0d9488' }) : null);
 }
 function camView() {
@@ -548,6 +631,10 @@ function camView() {
   const clk = () => { const el = document.getElementById('camclock'); if (el) { el.textContent = new Date().toLocaleTimeString('ar-OM-u-nu-latn', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); return; } if (!document.querySelector('.camsvg')) { clearInterval(camClock); camClock = null; } };
   camClock = setInterval(clk, 1000); setTimeout(clk, 50);
   const working = project.jobs.filter(j => !project.done.includes(j)).length;
+  const camTick = () => { if (!document.querySelector('.camsvg')) return false; let d = 0; project.jobs.forEach(id => { const it = LIVE.items[id]; const fin = (it && it.done) || project.done.includes(id); if (fin) d++; const p = fin ? 1 : it ? it.p : 0; document.querySelectorAll('.rf-' + id).forEach(r => { r.setAttribute('width', Math.round(72 * p)); r.setAttribute('fill', fin ? '#0d9488' : '#16a34a'); }); });
+    const ct = document.getElementById('camcount'); if (ct) ct.textContent = project.jobs.length ? (d === project.jobs.length ? '✓ منجز ' + d + '/' + project.jobs.length : '⚙ شغالين: منجز ' + d + '/' + project.jobs.length) : 'لا توجد مهام'; return true; };
+  svg.append(sv('text', { id: 'camcount', x: 700, y: 40, 'text-anchor': 'middle', 'font-size': 16, 'font-weight': 'bold', fill: '#6b2fc9' }, ''));
+  LIVE.subs.push(camTick); camTick();
   return h('div', {}, h('h1', {}, 'كاميرا الشركة'),
     h('p', { class: 'sub' }, 'مبنى ديوان من فوق: مكتب المدير وأربعة أقسام، كل قسم فيه ٤ موظفين على طاولاتهم. اضغط أي موظف يفتح مكتبه، واضغط اسم القسم تشوف خدماته.'),
     svg,
