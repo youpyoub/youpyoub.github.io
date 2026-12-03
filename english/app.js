@@ -261,16 +261,28 @@ function isArabic(text) {
 
 let lastSpoken = null;
 let touched = false;
+let speechStarted = false;
+function pickVoice(lang) {
+  const vs = speechSynthesis.getVoices();
+  const pre = lang.slice(0, 2).toLowerCase();
+  return vs.find(v => v.lang && v.lang.toLowerCase().startsWith(pre)) || null; // null = device default voice, never silence
+}
+function showSpeechHint() { const e = $("speechHint"); if (e) e.classList.remove("hidden"); }
+function showNoVoice() { const e = $("noVoice"); if (e) e.classList.remove("hidden"); }
+function hideSpeechHint() { const e = $("speechHint"); if (e) e.classList.add("hidden"); }
 function speakText(text, lang, onend) {
   lastSpoken = { text, lang, onend };
-  if (!window.speechSynthesis) { if (onend) onend(); return; }
+  if (!window.speechSynthesis) { showSpeechHint(); if (onend) onend(); return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = lang; u.rate = 0.95;
-  const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.startsWith(lang.slice(0, 2)));
+  const v = pickVoice(lang);
   if (v) u.voice = v;
+  speechStarted = false;
+  u.onstart = () => { speechStarted = true; hideSpeechHint(); };
   if (onend) { u.onend = onend; u.onerror = onend; }
   speechSynthesis.speak(u);
+  setTimeout(() => { if (!speechStarted && lastSpoken && lastSpoken.text === text) showSpeechHint(); }, 2400);
 }
 
 function setVoiceUI() {
@@ -345,17 +357,14 @@ function voiceListen() {
   try { rec.start(); } catch { setTimeout(() => { if (voice.on) voiceListen(); }, 400); }
 }
 
+const GREETING = "السلام عليكم يا عصام! ماذا تريد أن تتعلم اليوم؟ وايش في خاطرك؟";
+
 function toggleVoice() {
   if (voice.on) { stopVoice(); return; }
   if (!SR) { toast("المحادثة الصوتية تحتاج متصفح كروم أو سفاري حديث 🎙️", true); return; }
   if (!store.key) { openSetup("عشان أكلمك صوتياً بذكاء حقيقي، أحتاج مفتاح Gemini المجاني أول شي 👇"); return; }
   voice.on = true;
-  if (window.speechSynthesis) speechSynthesis.getVoices();
-  voice.state = "speaking"; setVoiceUI();
-  let greeted = false;
-  const go = () => { if (!greeted && voice.on) { greeted = true; voiceListen(); } };
-  speakText("السلام عليكم يا عصام! ماذا تريد أن تتعلم اليوم؟ وايش في خاطرك؟", "ar-SA", go);
-  setTimeout(go, 9000);
+  voiceListen();
 }
 
 /* ---------- setup sheet ---------- */
@@ -406,15 +415,39 @@ document.querySelectorAll(".lvl").forEach(b => b.addEventListener("click", () =>
   toast("تمام! بكلمك بمستوى " + b.textContent.trim().replace(/^\S+\s/, "") + " 👌");
 }));
 
+$("copyLink").addEventListener("click", () => {
+  const url = $("linkBox").value;
+  const done = () => toast("تم النسخ ✅ افتحه في كروم أو سفاري");
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, () => { $("linkBox").select(); document.execCommand("copy"); done(); });
+  else { $("linkBox").select(); document.execCommand("copy"); done(); }
+});
+$("typeOnly").addEventListener("click", e => { e.preventDefault(); $("noVoice").classList.add("hidden"); });
+
 hist = store.hist;
 $("vLang").textContent = store.vlang === "ar-SA" ? "ع" : "EN";
 paintTopics(); paintLevels(); paint();
 
-// Open-and-talk: start the conversation by itself. Only the first ever visit needs
-// one tap (the phone's own mic permission); after that it flows with zero taps.
-if (SR && store.key) {
-  setTimeout(() => { if (!voice.on) toggleVoice(); }, 700);
+// Open-and-talk: Rafiq greets him aloud on every open, no matter what (no key, no SR needed).
+// After the greeting, if we can reply we start the hands-free loop; if there is no key yet,
+// we show the setup steps - the greeting already played either way.
+const ttsOk = !!window.speechSynthesis;
+if (!ttsOk || !SR) showNoVoice();
+if (ttsOk) {
+  speechSynthesis.getVoices();
+  speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
 }
+setTimeout(() => {
+  if (!ttsOk) { if (!store.key) openSetup(); return; }
+  voice.state = "speaking"; setVoiceUI();
+  let moved = false;
+  const next = () => {
+    if (moved) return; moved = true;
+    if (SR && store.key) { voice.on = true; voiceListen(); }
+    else { voice.state = "idle"; setVoiceUI(); if (!store.key) openSetup(); }
+  };
+  speakText(GREETING, "ar-SA", next);
+  setTimeout(next, 9000); // never get stuck silent
+}, 600);
 
 // Mobile browsers may block speech audio until the first touch. Replay whatever
 // was blocked and unlock the speech engine on his first touch anywhere.
@@ -423,8 +456,12 @@ window.addEventListener("pointerdown", function firstTouch() {
   window.removeEventListener("pointerdown", firstTouch);
   if (!window.speechSynthesis) return;
   speechSynthesis.resume();
-  if (voice.on && voice.state === "speaking" && lastSpoken && !speechSynthesis.speaking) {
+  hideSpeechHint();
+  if (lastSpoken && !speechStarted) {
     const ls = lastSpoken;
     speakText(ls.text, ls.lang, ls.onend);
+    setTimeout(() => {
+      if (!speechStarted) { hideSpeechHint(); showNoVoice(); }
+    }, 2800);
   }
 });
