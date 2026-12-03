@@ -4,6 +4,7 @@
 const MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash"];
 const API = m => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
 
+let hist = []; // conversation lives in memory only; never stored
 const $ = id => document.getElementById(id);
 const chatEl = $("chat"), input = $("input"), sendBtn = $("sendBtn");
 
@@ -12,8 +13,6 @@ const store = {
   set key(v) { localStorage.setItem("rafiq_key", v); },
   get level() { return localStorage.getItem("rafiq_level") || "beg"; },
   set level(v) { localStorage.setItem("rafiq_level", v); },
-  get hist() { try { return JSON.parse(localStorage.getItem("rafiq_hist") || "[]"); } catch { return []; } },
-  set hist(v) { localStorage.setItem("rafiq_hist", JSON.stringify(v.slice(-40))); },
   get micLang() { return localStorage.getItem("rafiq_miclang") || "en-US"; },
   set micLang(v) { localStorage.setItem("rafiq_miclang", v); },
 };
@@ -69,6 +68,7 @@ function renderWelcome() {
   hero.appendChild(b);
   hero.appendChild(el("div", "hero-hint", "💡 جرب المايك 🎤 وتكلم معي بشكل عادي"));
   hero.appendChild(el("div", "hero-hint", "🔑 أول رسالة بتطلب مفتاح قوقل المجاني، وبعلمك كيف تجيبه خطوة بخطوة"));
+  hero.appendChild(el("div", "hero-hint", "🔒 خصوصيتك أولاً: محادثتك ما تنحفظ أبداً، وكل ما تفتح التطبيق تبدأ من جديد"));
   chatEl.appendChild(hero);
 }
 
@@ -129,7 +129,7 @@ function toast(msg, isErr) {
 /* ---------- state ---------- */
 function paint() {
   chatEl.innerHTML = "";
-  const h = store.hist;
+  const h = hist;
   if (!h.length) renderWelcome();
   h.forEach(m => {
     if (m.role === "user") renderUserMsg(m.text);
@@ -153,7 +153,7 @@ function paintLevels() {
 
 /* ---------- AI ---------- */
 async function askRafiq(userText) {
-  const h = store.hist.slice(-16).map(m => ({
+  const h = hist.slice(-16).map(m => ({
     role: m.role === "user" ? "user" : "model",
     parts: [{ text: m.role === "user" ? m.text : (m.data.reply_english || "") + "\n" + (m.data.reply_arabic || "") }]
   }));
@@ -211,17 +211,15 @@ async function send() {
   if (!store.key) { openSetup("عشان أرد عليك بذكاء حقيقي، أحتاج مفتاح Gemini المجاني أول شي 👇"); return; }
   busy = true; sendBtn.disabled = true;
   input.value = ""; autoGrow();
-  const h = store.hist;
-  if (!h.length) chatEl.innerHTML = "";
+  if (!hist.length) chatEl.innerHTML = "";
   renderUserMsg(text);
-  h.push({ role: "user", text });
-  store.hist = h;
+  hist.push({ role: "user", text });
   showTyping();
   try {
     const d = await askRafiq(text);
     hideTyping();
     renderTutorMsg(d);
-    const h2 = store.hist; h2.push({ role: "model", data: d }); store.hist = h2;
+    hist.push({ role: "model", data: d });
   } catch (e) {
     hideTyping();
     if (e.kind === "key") {
@@ -291,7 +289,7 @@ input.addEventListener("input", autoGrow);
 input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
 $("settingsBtn").addEventListener("click", () => openSetup());
 $("newChatBtn").addEventListener("click", () => {
-  store.hist = []; paint(); toast("محادثة جديدة ✨ يلا نبدأ!");
+  hist = []; paint(); toast("محادثة جديدة ✨ يلا نبدأ!");
 });
 $("saveKey").addEventListener("click", () => {
   const k = $("keyInput").value.trim();
@@ -301,7 +299,7 @@ $("saveKey").addEventListener("click", () => {
     return;
   }
   store.key = k; closeSetup();
-  if (!store.hist.length) { paint(); }
+  if (!hist.length) { paint(); }
   toast("تم الحفظ ✅ يلا، كلمني!");
   input.focus();
 });
