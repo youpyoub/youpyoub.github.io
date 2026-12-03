@@ -69,8 +69,8 @@ function renderWelcome() {
   const hero = el("div", "hero");
   hero.appendChild(avatar("big"));
   const b = el("div", "hero-bubble");
-  b.appendChild(el("div", "hi", "أهلاً بك يا عصام! 👋"));
-  b.appendChild(el("div", null, "ماذا تريد أن تتعلم اليوم؟ أنا رفيق، صديقك، خلنا نسولف بالعربي أو الإنجليزي وبساعدك تتعلم. اضغط زر المايك تحت وكلمّني بشكل مباشر، أو اكتب لي أي شيء!"));
+  b.appendChild(el("div", "hi", "السلام عليكم يا عصام! 👋"));
+  b.appendChild(el("div", null, "ماذا تريد أن تتعلم اليوم؟ وايش في خاطرك؟ أنا رفيق، صديقك، خلنا نسولف بالعربي أو الإنجليزي وبساعدك تتعلم. تكلم بشكل عادي وأنا أرد عليك بصوتي، أو اكتب لي أي شيء!"));
   hero.appendChild(b);
   hero.appendChild(el("div", "hero-hint", "🎙️ المحادثة الصوتية مباشرة وصوتك ما ينحفظ أبداً"));
   hero.appendChild(el("div", "hero-hint", "🔑 أول رسالة بتطلب مفتاح قوقل المجاني، وبعلمك كيف تجيبه خطوة بخطوة"));
@@ -271,12 +271,12 @@ function speakText(text, lang, onend) {
 }
 
 function setVoiceUI() {
-  const b = $("voiceBtn"), l = $("voiceLabel");
-  b.className = "voice-btn" + (voice.on ? " on " + voice.state : "");
-  if (!voice.on) { l.textContent = "كلم رفيق صوتياً 🎙️ صوتك لحظي وما ينحفظ"; return; }
-  l.textContent = voice.state === "listening" ? "أنت تتكلم... أنا أسمعك 👂"
-    : voice.state === "thinking" ? "رفيق يفكر... 🤔"
-    : voice.state === "speaking" ? "رفيق يرد عليك 🔊"
+  const d = $("vDot"), l = $("voiceLabel");
+  d.className = "vdot" + (voice.on ? " " + voice.state : "");
+  if (!voice.on) { l.textContent = "رفيق جاهز يكلمك، صوتك لحظي وما ينحفظ"; return; }
+  l.textContent = voice.state === "listening" ? "تكلم، أنا أسمعك..."
+    : voice.state === "thinking" ? "لحظة، أفكر..."
+    : voice.state === "speaking" ? "رفيق يتكلم..."
     : "";
 }
 
@@ -290,6 +290,11 @@ function stopVoice() {
 function voiceListen() {
   if (!voice.on) return;
   voice.state = "listening"; setVoiceUI();
+  const lastUser = [...hist].reverse().find(m => m.role === "user");
+  if (lastUser) {
+    store.vlang = isArabic(lastUser.text) ? "ar-SA" : "en-US";
+    $("vLang").textContent = store.vlang === "ar-SA" ? "ع" : "EN";
+  }
   const rec = new SR();
   voice.rec = rec;
   rec.lang = store.vlang;
@@ -335,7 +340,10 @@ function toggleVoice() {
   voice.on = true;
   if (window.speechSynthesis) speechSynthesis.getVoices();
   voice.state = "speaking"; setVoiceUI();
-  speakText("أهلاً بك يا عصام! ماذا تريد أن تتعلم اليوم؟", "ar-SA", () => { if (voice.on) voiceListen(); });
+  let greeted = false;
+  const go = () => { if (!greeted && voice.on) { greeted = true; voiceListen(); } };
+  speakText("السلام عليكم يا عصام! ماذا تريد أن تتعلم اليوم؟ وايش في خاطرك؟", "ar-SA", go);
+  setTimeout(go, 9000);
 }
 
 /* ---------- setup sheet ---------- */
@@ -358,7 +366,7 @@ function autoGrow() {
 $("composer").addEventListener("submit", e => { e.preventDefault(); send(); });
 input.addEventListener("input", autoGrow);
 input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
-$("voiceBtn").addEventListener("click", toggleVoice);
+$("pauseBtn").addEventListener("click", () => { toggleVoice(); if (!voice.on) toast("وقفنا مؤقتاً ⏸️ اضغط على رفيق عشان نكمل الكلام"); });
 $("vLang").addEventListener("click", () => {
   store.vlang = store.vlang === "ar-SA" ? "en-US" : "ar-SA";
   $("vLang").textContent = store.vlang === "ar-SA" ? "ع" : "EN";
@@ -379,7 +387,7 @@ $("saveKey").addEventListener("click", () => {
   store.key = k; closeSetup();
   if (!hist.length) { paint(); }
   toast("تم الحفظ ✅ يلا، كلمني!");
-  input.focus();
+  if (SR && !voice.on) setTimeout(() => { if (!voice.on) toggleVoice(); }, 600);
 });
 document.querySelectorAll(".lvl").forEach(b => b.addEventListener("click", () => {
   store.level = b.dataset.lvl; paintLevels();
@@ -389,3 +397,9 @@ document.querySelectorAll(".lvl").forEach(b => b.addEventListener("click", () =>
 hist = store.hist;
 $("vLang").textContent = store.vlang === "ar-SA" ? "ع" : "EN";
 paintTopics(); paintLevels(); paint();
+
+// Open-and-talk: start the conversation by itself. Only the first ever visit needs
+// one tap (the phone's own mic permission); after that it flows with zero taps.
+if (SR && store.key) {
+  setTimeout(() => { if (!voice.on) toggleVoice(); }, 700);
+}

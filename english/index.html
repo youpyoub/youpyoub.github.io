@@ -28,7 +28,7 @@
 
 <header class="topbar">
   <div class="brand">
-    <div class="avatar"><svg viewBox="0 0 100 100"><use href="#rafiq-char"/></svg></div>
+    <div class="avatar" id="pauseBtn" title="إيقاف مؤقت / متابعة الكلام"><svg viewBox="0 0 100 100"><use href="#rafiq-char"/></svg></div>
     <div>
       <h1>رفيق</h1>
       <p>صديقك الذكي لتعلم الإنجليزية</p>
@@ -51,10 +51,10 @@
 
 <div id="topics" class="topics"></div>
 
-<div class="voicebar">
+<div class="voiceline">
+  <span id="vDot" class="vdot"></span>
+  <span id="voiceLabel" class="voice-label">رفيق جاهز يكلمك، صوتك لحظي وما ينحفظ</span>
   <button type="button" id="vLang" class="vlang" title="لغة كلامك">ع</button>
-  <button type="button" id="voiceBtn" class="voice-btn" aria-label="تحدث مع رفيق">🎙️</button>
-  <span id="voiceLabel" class="voice-label">كلم رفيق صوتياً 🎙️ صوتك لحظي وما ينحفظ</span>
 </div>
 
 <form id="composer" class="composer">
