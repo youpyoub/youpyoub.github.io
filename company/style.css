@@ -59,3 +59,15 @@ canvas.poster{display:block;max-width:100%;max-height:420px;margin:12px auto;bor
 .hero h1{margin:0;color:var(--teal)}
 .node.top{background:var(--teal)}
 h2{color:#3d1a78}
+.camsvg{width:100%;height:auto;display:block;background:#f6f4f1;border-radius:14px;border:1px solid var(--line);margin:10px 0}
+.camsvg text{font-family:inherit}
+@keyframes camblink{0%,55%{opacity:1}56%,100%{opacity:.12}}
+.cam-rec{animation:camblink 1.4s infinite}
+@keyframes camsway{from{transform:translateY(0)}to{transform:translateY(-2.5px)}}
+.cam-p{animation:camsway 2.8s ease-in-out infinite alternate;transform-box:fill-box}
+@keyframes campulse{0%,100%{opacity:1}50%{opacity:.3}}
+.cam-live{animation:campulse 1.6s infinite}
+.focusdisp{font-size:56px;font-weight:600;text-align:center;margin:14px 0;font-variant-numeric:tabular-nums;direction:ltr}
+details.paper summary{cursor:pointer;list-style:none}
+details.paper summary::-webkit-details-marker{display:none}
+details.paper[open] summary{margin-bottom:6px}

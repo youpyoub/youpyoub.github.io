@@ -323,6 +323,101 @@ function toolAdmin() {
     h('p', { class: 'sub' }, 'المهام تُحفظ على جهازك فقط، ولا تُرسل لأحد.'));
 }
 
+/* ---------- Meeting minutes (منيرة) ---------- */
+function toolMeet() {
+  const st = store.get('meet', { title: project.topic || '', date: '', who: '', agenda: '', notes: '' });
+  const out = h('div', { class: 'paper pre' });
+  const make = () => {
+    const d = st.date || new Date().toLocaleDateString('ar-OM-u-nu-latn');
+    return 'محضر اجتماع: ' + (st.title || '(عنوان الاجتماع)') + '\nالتاريخ: ' + d + '\nالحضور: ' + (st.who || '(أسماء الحضور)') + '\n\nجدول الأعمال:\n' + (lines(st.agenda).length ? lines(st.agenda).map((x, i) => (i + 1) + '. ' + x).join('\n') : '(بنود الاجتماع، سطر لكل بند)') + '\n\nالقرارات والملاحظات:\n' + (st.notes || '(تكتب أثناء الاجتماع)');
+  };
+  const doc = () => '<html dir="rtl" lang="ar"><head><meta charset="utf-8"></head><body style="font-family:Arial,sans-serif;font-size:14pt;line-height:1.8">' + make().replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])).replace(/\n/g, '<br>') + '</body></html>';
+  const upd = () => { out.textContent = make(); store.set('meet', st); };
+  upd();
+  return h('div', {}, h('h2', {}, 'محضر وجدول اجتماع'),
+    text('عنوان الاجتماع', st.title, v => { st.title = v; upd(); }).el,
+    text('التاريخ (اختياري)', st.date, v => { st.date = v; upd(); }).el,
+    text('الحضور', st.who, v => { st.who = v; upd(); }).el,
+    text('جدول الأعمال (سطر لكل بند)', st.agenda, v => { st.agenda = v; upd(); }, 3).el,
+    text('القرارات والملاحظات', st.notes, v => { st.notes = v; upd(); }, 3).el,
+    out,
+    h('div', { class: 'row' }, btn('نزّل ملف Word', () => download('محضر-اجتماع.doc', 'application/msword', doc()), 'primary small'), copyBtn(make), btn('اطبع أو احفظ PDF', () => printHtml(h('div', { class: 'pre' }, make())), 'small')),
+    h('p', { class: 'sub' }, 'قالب جاهز يتبدل بما تكتبه، ويُحفظ على جهازك.'));
+}
+
+/* ---------- Focus timer (يوسف) ---------- */
+function toolFocus() {
+  const modes = [{ value: 25, label: 'تركيز ٢٥ دقيقة' }, { value: 5, label: 'راحة ٥ دقائق' }, { value: 15, label: 'راحة طويلة ١٥ دقيقة' }];
+  let mins = 25, secs = 25 * 60, iv = null, done = 0, ac = null;
+  const disp = h('div', { class: 'focusdisp' }, '25:00');
+  const state = h('p', { class: 'sub', style: 'text-align:center' }, 'جاهز');
+  const fmt = x => String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0');
+  const beep = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(); const g = ac.createGain(); o.connect(g); g.connect(ac.destination); o.frequency.value = 880; g.gain.value = 0.08; o.start(); setTimeout(() => { o.frequency.value = 660; }, 180); setTimeout(() => o.stop(), 400); } catch (e) {} };
+  const setMode = m => { mins = m; secs = m * 60; disp.textContent = fmt(secs); state.textContent = m === 25 ? 'جلسة تركيز' : 'راحة'; };
+  const tick = () => {
+    if (!document.body.contains(disp)) { clearInterval(iv); iv = null; return; }
+    if (secs > 0) { secs--; disp.textContent = fmt(secs); return; }
+    clearInterval(iv); iv = null; beep();
+    if (mins === 25) { done++; state.textContent = 'انتهت الجلسة! خذ راحة (' + done + ' جلسة اليوم)'; setMode(5); } else { state.textContent = 'انتهت الراحة، ارجع للتركيز'; setMode(25); }
+  };
+  const startB = btn('ابدأ', () => { if (!iv) { iv = setInterval(tick, 1000); state.textContent = mins === 25 ? 'تركيز شغال' : 'راحة شغالة'; } }, 'primary');
+  return h('div', {}, h('h2', {}, 'مؤقت التركيز'),
+    chips(modes, 25, v => { clearInterval(iv); iv = null; setMode(v); }),
+    disp, state,
+    h('div', { class: 'row' }, startB, btn('إيقاف مؤقت', () => { clearInterval(iv); iv = null; state.textContent = 'متوقف مؤقتا'; }, 'small'), btn('صفّر', () => { clearInterval(iv); iv = null; setMode(mins); state.textContent = 'جاهز'; }, 'small')),
+    h('p', { class: 'sub' }, '٢٥ دقيقة شغل ثم ٥ راحة. المؤقت يشتغل ما دامت الصفحة مفتوحة، ويصفر إذا طلعت من مكتب يوسف.'));
+}
+
+/* ---------- Sanad office (مكتب سند) ---------- */
+const SANAD = {
+  sid: { title: 'الهوية والبلاغات', intro: 'خدمات شرطة عمان السلطانية المتاحة في بوابة مراكز سند.', items: [
+    { n: 'بطاقة شخصية للعمانيين', w: 'تقديم طلب إصدار أو تجديد البطاقة الشخصية للمواطن إلكترونيا.', q: 'البطاقة القديمة أو بيانات الهوية، صورة شخصية حديثة، رقم هاتف لمتابعة المعاملة. أي إجراء يخص البصمة أو التحقق الشخصي يحتاج حضورك لدى الشرطة.' },
+    { n: 'بطاقة المقيم', w: 'تقديم طلب إصدار أو تجديد بطاقة المقيم.', q: 'جواز السفر ونسخة من البطاقة الحالية، وبيانات الكفيل أو جهة العمل، ورقم هاتف. التحقق الشخصي والبصمة لدى الشرطة إن طُلبت.' },
+    { n: 'إعلان فقدان جواز سفر', w: 'استمارة إعلان عن فقدان جواز سفر.', q: 'بيانات صاحب الجواز ورقمه إن وُجد، وتاريخ ومكان الفقدان، وإثبات الهوية.' },
+    { n: 'إعلان فقدان سند ملكية', w: 'استمارة إعلان عن فقدان سند ملكية.', q: 'بيانات المالك وبيانات الأرض أو العقار، وتاريخ الفقدان، وإثبات الهوية.' },
+    { n: 'الإعلان القضائي', w: 'استمارة الإعلان القضائي المدرجة في البوابة.', q: 'نص الإعلان وبيانات صاحب الطلب. اسأل المركز عن تفاصيل خدمات القضاء لأنها تتوسع حاليا.' },
+  ] },
+  smun: { title: 'البلدية والمرافق', intro: 'خدمات بلدية مسقط وشركات المياه والكهرباء. تصاريح البناء غير متاحة عبر سند وتُقدَّم للبلدية مباشرة.', items: [
+    { n: 'توثيق عقد إيجار', w: 'توثيق عقود الإيجار لدى بلدية مسقط.', q: 'عقد الإيجار، هوية المؤجر والمستأجر، وبيانات العقار. سجّل رقم هاتفك لمتابعة المعاملة.' },
+    { n: 'تراخيص بلدية وتصاريح مواقف', w: 'التراخيص البلدية وتصاريح المواقف.', q: 'بيانات المنشأة أو المركبة والهوية. ترخيص اللافتة التجارية يأتي بعد ترخيص النشاط في منصة استثمر بسهولة.' },
+    { n: 'دفع مخالفات المرور والمواقف', w: 'الاستعلام عن مخالفات المرور والمواقف ودفعها أو تجديدها.', q: 'رقم المركبة أو رقم المخالفة، والرسم الحكومي الذي تحدده الجهة.' },
+    { n: 'مظلات المواقف وحفر الطرق', w: 'تصاريح مظلات مواقف السيارات وتصاريح حفر الطرق لخطوط الخدمات.', q: 'بيانات الموقع والمنفذ والمخطط عند الحاجة.' },
+    { n: 'خدمات المياه والصرف الصحي', w: 'توصيل الصرف الصحي، توصيل المياه المعالجة، نقل التوصيل، وشهادة عدم ممانعة (حيا).', q: 'بيانات المالك أو المستأجر ورقم العقار والموقع وهوية صاحب الطلب.' },
+    { n: 'خدمات شركة مسقط للكهرباء', w: 'تسجيل أو تحديث بيانات العميل، توصيل أولي، نقل عداد، فحص العداد، تغيير التعرفة، قطع أو إعادة الخدمة، وبلاغات الفوترة.', q: 'رقم الحساب أو العداد وهوية صاحب الحساب وبيانات العقار.' },
+    { n: 'خدمات كهرباء مزون', w: 'طلب توصيل الخدمة (جديدة أو مبدئي)، تغيير التعرفة، وفصل أو إعادة الخدمة.', q: 'رقم الحساب أو بيانات العقار والهوية.' },
+  ] },
+  stax: { title: 'الضرائب والتجارة والعمل', intro: 'خدمات جهاز الضرائب ووزارة التجارة ووزارة العمل عبر مراكز سند.', items: [
+    { n: 'إقرارات ضريبة الدخل', w: 'تقديم إقرار ضريبة الدخل للشركات والمنشآت.', q: 'رقم التسجيل الضريبي، القوائم المالية أو بيانات الدخل والمصاريف للفترة.' },
+    { n: 'إقرارات القيمة المضافة', w: 'تقديم إقرار ضريبة القيمة المضافة الدوري.', q: 'رقم التسجيل الضريبي، فواتير المبيعات والمشتريات للفترة.' },
+    { n: 'التسجيل الضريبي', w: 'تسجيل منشأة لدى جهاز الضرائب.', q: 'بيانات المنشأة والسجل التجاري وهوية المفوض.' },
+    { n: 'السجل التجاري والمعاملات المرتبطة به', w: 'خدمات السجل التجاري لدى وزارة التجارة والصناعة وترويج الاستثمار.', q: 'بيانات المنشأة وهوية المالك أو المفوض. اسأل المركز عن المعاملة المحددة.' },
+    { n: 'استقدام عمالة منزلية', w: 'تقديم طلبات استقدام العمالة المنزلية. منذ 13 يونيو 2018 صار هذا المسار عبر سند فقط.', q: 'هوية صاحب الطلب (المواطن) وبيانات الأسرة والعمل المطلوب. الشروط والرسوم تحددها وزارة العمل.' },
+  ] },
+  sfin: { title: 'المستهلك والمالية والتأمين', intro: 'خدمات هيئة حماية المستهلك ووزارة المالية وخدمات التأمين والائتمان المدرجة في البوابة.', items: [
+    { n: 'شكاوى المستهلك وبلاغات الغش التجاري', w: 'استقبال الشكاوى عن سلع وخدمات لا تطابق المواصفات، وبلاغات الغش التجاري وشكاوى التجارة الإلكترونية (هيئة حماية المستهلك).', q: 'وصف الشكوى، اسم البائع أو المنشأة، فاتورة الشراء أو إثبات الدفع إن وجد، وصور أو رسائل مؤيدة.' },
+    { n: 'نظام رقم المستفيد', w: 'خدمات نظام رقم المستفيد في وزارة المالية، تقديمها وتتبعها عبر مكاتب سند.', q: 'بيانات المستفيد والهوية. التفاصيل تحددها وزارة المالية.' },
+    { n: 'تأمين ظفار: السيارات والسفر', w: 'تأمين السيارات وتأمين السفر.', q: 'بيانات المركبة أو الرحلة وهوية المؤمَّن عليه.' },
+    { n: 'تأمين ظفار: الصحي والحياة', w: 'تأمين طبي فردي، تأمين صحي بأسعار معقولة، تأمين الحياة ضد الحوادث الشخصية، وتأمين الحياة المؤقت.', q: 'هوية المؤمَّن عليه وتاريخ الميلاد وبيانات الاتصال.' },
+    { n: 'تأمين ظفار: المنزل والمساعد المنزلي', w: 'تأمين المنزل للمالك وللمستأجر، والتأمين الطبي والفردي للمساعد المنزلي.', q: 'بيانات العقار أو المساعد المنزلي وهوية صاحب الطلب.' },
+    { n: 'تقرير ملاءة الائتماني', w: 'تقرير ملاءة الائتماني للأفراد وللشركات.', q: 'هوية الفرد، أو سجل تجاري وتفويض للشركة.' },
+    { n: 'قرض المستهلك وقرض السيارة', w: 'تقديم طلب قرض مستهلك أو قرض سيارة (جديدة أو مستعملة) عبر البوابة.', q: 'هوية، إثبات دخل أو تعريف بالراتب، وبيانات السيارة للقرض الخاص بها. الموافقة للجهة المقرضة وحدها.' },
+    { n: 'خدمات منظومة الحماية الاجتماعية (PASI)', w: 'الخدمات المدرجة تحت منظومة الحماية الاجتماعية في البوابة.', q: 'اسأل المركز عن المعاملة المحددة ومتطلباتها.' },
+  ] },
+};
+function toolSanad(key) {
+  const g = SANAD[key]; let q = '';
+  const list = h('div');
+  const draw = () => {
+    const f = q.trim(); const rows = g.items.filter(s => !f || (s.n + ' ' + s.w).includes(f));
+    list.replaceChildren(...(rows.length ? rows.map(s => h('details', { class: 'paper' }, h('summary', {}, h('b', {}, s.n)), h('p', {}, s.w), h('p', { class: 'sub' }, h('b', {}, 'ما تحتاجه عادة: '), s.q))) : [h('p', { class: 'sub' }, 'لا توجد خدمة بهذا الاسم في هذا المكتب.')]));
+  };
+  draw();
+  return h('div', {}, h('h2', {}, 'مكتب سند: ' + g.title), h('p', { class: 'sub' }, g.intro),
+    note('نعرض الخدمة ومتطلباتها فقط', 'المكتب هنا دليل للخدمات، وما ينفذ معاملة حكومية. التقديم الفعلي يكون عبر مركز سند المرخص أو بوابة الجهة الرسمية، والرسوم والشروط الأخيرة تحددها الجهة نفسها. المتطلبات المذكورة تقريبية فتأكد منها قبل ما تروح.'),
+    text('ابحث عن خدمة', '', v => { q = v; draw(); }).el, list,
+    h('p', { class: 'sub' }, 'المصادر: البوابة الإلكترونية لمراكز سند (sanad.om)، بلدية مسقط، هيئة حماية المستهلك، وزارة المالية. القائمة راجعناها في ديسمبر 2026، ومراكز سند تتوسع باستمرار.'));
+}
+
 /* ---------- Manager (keyword router) ---------- */
 const EMPS = [
   { id: 'excel', n: 'خالد', r: 'موظف إكسل', d: 'جداول ومعادلات', tool: toolExcel, re: /اكسل|إكسل|excel|جدول|معادل|حساب/i },
@@ -335,6 +430,12 @@ const EMPS = [
   { id: 'travel', n: 'ريم', r: 'مخططة السفر', d: 'ميزانية سفر وقائمة تجهيز', tool: toolTravel, re: /سفر|رحلة|فندق|حجز/ },
   { id: 'career', n: 'فهد', r: 'مستشار وظيفي', d: 'مقابلات ومراجعة السيرة', tool: toolCareer, re: /مقابلة|وظيفة|دراسة|جامعة/ },
   { id: 'tech', n: 'ماجد', r: 'دعم فني', d: 'فحص أولي لأعطال الكمبيوتر والسيارات', tool: toolTech, re: /عطل|سيارة|كمبيوتر|لابتوب|لمبة|محرك|انترنت|إنترنت/ },
+  { id: 'meet', n: 'منيرة', r: 'منظمة الاجتماعات', d: 'محضر وجدول أعمال الاجتماع', tool: toolMeet, re: /اجتماع|محضر|أجندة|اجندة/ },
+  { id: 'focus', n: 'يوسف', r: 'منظم الوقت', d: 'مؤقت تركيز وراحة', tool: toolFocus, re: /مؤقت|تركيز|منبه|بومودورو/ },
+  { id: 'sid', n: 'هلال', r: 'سند: الهوية والبلاغات', d: 'بطاقة شخصية وبطاقة مقيم وإعلانات فقدان', tool: () => toolSanad('sid'), re: /بطاقة شخصية|بطاقة المقيم|بطاقة مقيم|فقدان|جواز/ },
+  { id: 'smun', n: 'أمل', r: 'سند: البلدية والمرافق', d: 'عقود إيجار ومخالفات ومياه وكهرباء', tool: () => toolSanad('smun'), re: /بلدية|عقد إيجار|ايجار|إيجار|مخالفة|مخالفات|مواقف|كهرباء|مزون|صرف صحي|مياه/ },
+  { id: 'stax', n: 'طارق', r: 'سند: الضرائب والتجارة والعمل', d: 'ضرائب وسجل تجاري واستقدام عمالة منزلية', tool: () => toolSanad('stax'), re: /ضريبة|ضرائب|سجل تجاري|استقدام|عمالة|خادمة/ },
+  { id: 'sfin', n: 'شيماء', r: 'سند: المستهلك والمالية والتأمين', d: 'شكاوى وتأمين وقروض وتقرير ملاءة', tool: () => toolSanad('sfin'), re: /سند|شكوى|مستهلك|تأمين|قرض|ملاءة|رقم المستفيد/ },
 ];
 function digits(t) { return t.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)); }
 function parseCommand(raw) {
@@ -359,8 +460,8 @@ function managerPanel() {
   };
   const drawBoard = () => {
     if (!project.text.trim() && !project.pal) { out.replaceChildren(note('اكتب أمرا أولا', 'مثال: اعمل لي بوست عن ماراثون الجري وخطة تدريب 10 كم.')); return; }
-    if (!project.jobs.length) { out.replaceChildren(note('ما عرفت القسم', 'اذكر كلمات مثل: إكسل، خطاب، سيرة، بوست، تدريب جري، ميزانية، سفر، مقابلة، عطل. أو اختر الموظف من الهيكل.')); return; }
-    const detail = { excel: 'يجهز جدولا لحساباتك', word: 'يجهز مستندا بموضوع الأمر', design: project.pal ? 'يصمم بألوان صورتك' : 'يجهز التصميم أو السيرة', social: 'يجهز كابشنات بموضوع الأمر', coach: project.dist ? 'يجهز خطة ' + project.dist + ' كم' : 'يجهز خطة تدريب', writer: 'يجهز رسالة بموضوع الأمر', acc: project.income ? 'يبدأ ميزانية بدخل ' + project.income : 'يجهز ميزانية', travel: project.days ? 'ميزانية رحلة ' + project.days + ' أيام' : 'ميزانية رحلة', career: 'يجهز أسئلة مقابلة وقائمة سيرة', tech: 'يعطيك خطوات الفحص الأولى' };
+    if (!project.jobs.length) { out.replaceChildren(note('ما عرفت القسم', 'اذكر كلمات مثل: إكسل، خطاب، سيرة، بوست، تدريب جري، ميزانية، سفر، مقابلة، عطل، اجتماع، مؤقت. أو اختر الموظف من الهيكل.')); return; }
+    const detail = { excel: 'يجهز جدولا لحساباتك', word: 'يجهز مستندا بموضوع الأمر', design: project.pal ? 'يصمم بألوان صورتك' : 'يجهز التصميم أو السيرة', social: 'يجهز كابشنات بموضوع الأمر', coach: project.dist ? 'يجهز خطة ' + project.dist + ' كم' : 'يجهز خطة تدريب', writer: 'يجهز رسالة بموضوع الأمر', acc: project.income ? 'يبدأ ميزانية بدخل ' + project.income : 'يجهز ميزانية', travel: project.days ? 'ميزانية رحلة ' + project.days + ' أيام' : 'ميزانية رحلة', career: 'يجهز أسئلة مقابلة وقائمة سيرة', tech: 'يعطيك خطوات الفحص الأولى', meet: 'يجهز محضر وجدول الاجتماع', focus: 'يشغل لك مؤقت تركيز', sid: 'يعرض خدمات الهوية ومتطلباتها', smun: 'يعرض خدمات البلدية والمرافق', stax: 'يعرض خدمات الضرائب والتجارة والعمل', sfin: 'يعرض خدمات المستهلك والمالية والتأمين' };
     out.replaceChildren(h('h2', {}, 'توزيع المدير'), h('p', { class: 'sub' }, 'المدير قرأ أمرك ووزعه على ' + project.jobs.length + ' قسم. كل قسم يفتح ومعه معلومات الأمر جاهزة، والكل يقرأ نفس ملف المشروع.'),
       facts([['الموضوع', project.topic || '-'], ['الاسم', project.name || '-'], ['ألوان الصورة', project.pal ? project.pal.bg : '-']]),
       ...project.jobs.map((id, n) => { const e = EMPS.find(x => x.id === id); const dn = project.done.includes(id); return h('div', { class: 'paper' }, h('h3', {}, `${n + 1}. ${e.n} - ${e.r}`), h('p', { class: dn ? 'done' : '' }, detail[id] || e.d), h('div', { class: 'row' }, btn('افتح مكتبه', () => show(id), 'small primary'), btn(dn ? 'تراجع' : 'تم', () => { const i = project.done.indexOf(id); if (i >= 0) project.done.splice(i, 1); else project.done.push(id); saveProject(); drawBoard(); }, 'small'))); }),
@@ -373,6 +474,96 @@ function managerPanel() {
 }
 function toolManager() { return managerPanel(); }
 
+/* ---------- Company camera (top-down floor plan) ---------- */
+const DEPTS = [
+  { id: 'content', name: 'قسم المحتوى والتصميم', color: '#6b2fc9', tint: '#f1eafc', emps: ['design', 'social', 'word', 'writer'] },
+  { id: 'money', name: 'قسم المالية والتخطيط', color: '#0e7a5f', tint: '#e6f4ef', emps: ['excel', 'acc', 'travel', 'career'] },
+  { id: 'support', name: 'قسم الدعم والتطوير', color: '#b45309', tint: '#fdf0e2', emps: ['coach', 'tech', 'meet', 'focus'] },
+  { id: 'sanad', name: 'مكتب سند للخدمات الحكومية والإلكترونية', color: '#0369a1', tint: '#e3f0f8', emps: ['sid', 'smun', 'stax', 'sfin'] },
+];
+const ECOLORS = { design: '#c026d3', social: '#e11d48', word: '#7c3aed', writer: '#4f46e5', excel: '#047857', acc: '#0d9488', travel: '#0284c7', career: '#65a30d', coach: '#ea580c', tech: '#ca8a04', meet: '#0891b2', focus: '#dc2626', sid: '#2563eb', smun: '#db2777', stax: '#92400e', sfin: '#475569' };
+const SVGNS = 'http://www.w3.org/2000/svg';
+function sv(tag, attrs, ...kids) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'style') e.style.cssText = v;
+    else e.setAttribute(k, v);
+  }
+  kids.flat(9).forEach(c => { if (c == null || c === false) return; e.append(c.nodeType ? c : document.createTextNode(String(c))); });
+  return e;
+}
+let camClock = null;
+function deskCluster(cx, cy, emp, delay) {
+  const hasJob = project.jobs.includes(emp.id) && !project.done.includes(emp.id);
+  const isDone = project.done.includes(emp.id);
+  return sv('g', { onclick: () => show(emp.id), style: 'cursor:pointer' },
+    sv('rect', { x: cx - 46, y: cy - 28, width: 92, height: 50, rx: 8, fill: '#b08968', stroke: '#8d6b52', 'stroke-width': 2 }),
+    sv('rect', { x: cx - 16, y: cy - 21, width: 32, height: 20, rx: 3, fill: '#374151' }),
+    sv('rect', { x: cx - 12, y: cy - 17, width: 24, height: 12, rx: 2, fill: '#93c5fd' }),
+    sv('circle', { cx: cx + 31, cy: cy - 8, r: 5, fill: '#fff', stroke: '#9ca3af' }),
+    sv('rect', { x: cx - 19, y: cy + 30, width: 38, height: 16, rx: 8, fill: '#4b5563' }),
+    sv('circle', { cx: cx, cy: cy + 40, r: 17, fill: ECOLORS[emp.id] || '#111', 'class': 'cam-p', style: 'animation-delay:' + delay + 's' }),
+    sv('text', { x: cx, y: cy + 45, 'text-anchor': 'middle', 'font-size': 13, fill: '#fff', style: 'pointer-events:none' }, emp.n[0]),
+    sv('text', { x: cx, y: cy + 82, 'text-anchor': 'middle', 'font-size': 13, fill: '#1f2937' }, emp.n),
+    hasJob ? sv('circle', { cx: cx + 40, cy: cy + 18, r: 6, fill: '#16a34a', 'class': 'cam-live' }) : null,
+    isDone ? sv('circle', { cx: cx + 40, cy: cy + 18, r: 6, fill: '#0d9488' }) : null);
+}
+function camView() {
+  const svg = sv('svg', { viewBox: '0 0 940 700', 'class': 'camsvg', role: 'img', 'aria-label': 'مبنى الشركة من فوق' });
+  svg.append(sv('rect', { x: 8, y: 8, width: 924, height: 684, rx: 18, fill: '#f6f4f1', stroke: '#d6d0c8', 'stroke-width': 3 }));
+  // camera HUD
+  svg.append(sv('circle', { cx: 34, cy: 34, r: 7, fill: '#dc2626', 'class': 'cam-rec' }));
+  svg.append(sv('text', { x: 48, y: 40, 'font-size': 16, fill: '#6b7280', 'font-family': 'monospace', 'text-anchor': 'start', direction: 'ltr' }, 'REC'));
+  svg.append(sv('text', { x: 916, y: 40, 'text-anchor': 'end', 'font-size': 16, fill: '#6b7280', 'font-family': 'monospace', id: 'camclock', direction: 'ltr' }, ''));
+  svg.append(sv('text', { x: 470, y: 40, 'text-anchor': 'middle', 'font-size': 15, fill: '#6b7280' }, 'كاميرا ٠١ - الطابق الأول'));
+  // manager office
+  const mg = sv('g', { onclick: () => show('mgr'), style: 'cursor:pointer' },
+    sv('rect', { x: 320, y: 52, width: 300, height: 132, rx: 12, fill: '#e9e5e0', stroke: '#9ca3af', 'stroke-width': 3 }),
+    sv('text', { x: 470, y: 84, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': 'bold', fill: '#374151' }, 'مكتب المدير'),
+    sv('rect', { x: 420, y: 100, width: 100, height: 46, rx: 8, fill: '#b08968', stroke: '#8d6b52', 'stroke-width': 2 }),
+    sv('rect', { x: 454, y: 108, width: 32, height: 20, rx: 3, fill: '#374151' }),
+    sv('rect', { x: 458, y: 112, width: 24, height: 12, rx: 2, fill: '#93c5fd' }),
+    sv('rect', { x: 451, y: 152, width: 38, height: 16, rx: 8, fill: '#4b5563' }),
+    sv('circle', { cx: 470, cy: 162, r: 17, fill: '#111', 'class': 'cam-p' }),
+    sv('text', { x: 470, y: 167, 'text-anchor': 'middle', 'font-size': 13, fill: '#fff', style: 'pointer-events:none' }, 'م'));
+  svg.append(mg);
+  // department rooms
+  const rw = 440, rh = 232;
+  DEPTS.forEach((d, di) => {
+    const x = 24 + (di % 2) * 450, ry = 206 + Math.floor(di / 2) * 246;
+    const room = sv('g', {},
+      sv('rect', { x: x, y: ry, width: rw, height: rh, rx: 12, fill: d.tint, stroke: d.color, 'stroke-width': 3 }),
+      sv('g', { onclick: () => show('dept-' + d.id), style: 'cursor:pointer' },
+        sv('rect', { x: x + 8, y: ry + 8, width: rw - 16, height: 50, rx: 8, fill: 'transparent' }),
+        sv('text', { x: x + rw / 2, y: ry + 30, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': 'bold', fill: d.color }, d.name),
+        sv('text', { x: x + rw / 2, y: ry + 51, 'text-anchor': 'middle', 'font-size': 12, fill: d.color }, 'اضغط هنا لعرض خدمات القسم')));
+    d.emps.forEach((eid, i) => {
+      const emp = EMPS.find(e => e.id === eid);
+      room.append(deskCluster(x + 62 + i * 108, ry + 98, emp, (di * 4 + i) * 0.35));
+    });
+    svg.append(room);
+  });
+  if (camClock) clearInterval(camClock);
+  const clk = () => { const el = document.getElementById('camclock'); if (el) { el.textContent = new Date().toLocaleTimeString('ar-OM-u-nu-latn', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); return; } if (!document.querySelector('.camsvg')) { clearInterval(camClock); camClock = null; } };
+  camClock = setInterval(clk, 1000); setTimeout(clk, 50);
+  const working = project.jobs.filter(j => !project.done.includes(j)).length;
+  return h('div', {}, h('h1', {}, 'كاميرا الشركة'),
+    h('p', { class: 'sub' }, 'مبنى ديوان من فوق: مكتب المدير وأربعة أقسام، كل قسم فيه ٤ موظفين على طاولاتهم. اضغط أي موظف يفتح مكتبه، واضغط اسم القسم تشوف خدماته.'),
+    svg,
+    h('p', { class: 'sub' }, 'النقطة الخضراء النابضة: الموظف عنده مهمة من أمر المدير' + (working ? ' (' + working + ' شغالين الحين)' : '') + '. النقطة الثابتة: مهمته منجزة. الساعة والتسجيل شكل الكاميرا فقط.'));
+}
+function deptView(id) {
+  const d = DEPTS.find(x => x.id === id);
+  if (!d) return org();
+  return h('div', {},
+    h('h1', { style: 'color:' + d.color }, d.name),
+    d.id === 'sanad' ? note('دليل خدمات سند', 'مكتب سند الحقيقي في عمان مركز مرخص ينجز معاملات حكومية نيابة عنك. هنا نعرض لك الخدمات وما تحتاجه عادة، والتنفيذ يتم عبر مركز سند أو بوابة الجهة الرسمية.') : null,
+    h('p', { class: 'sub' }, 'خدمات القسم وموظفوه الأربعة:'),
+    ...d.emps.map(eid => { const e = EMPS.find(x => x.id === eid); return h('div', { class: 'paper' }, h('h3', {}, e.n + ' - ' + e.r), h('p', {}, e.d), h('div', { class: 'row' }, btn('افتح مكتبه', () => show(e.id), 'small primary'))); }),
+    h('div', { class: 'row' }, btn('🎥 ارجع للكاميرا', () => show('cam'), 'small')));
+}
+
 /* ---------- Views ---------- */
 const app = document.getElementById('app');
 function show(view) {
@@ -382,6 +573,8 @@ function show(view) {
   if (view === 'org') body = org();
   else if (view === 'mgr') body = toolManager();
   else if (view === 'admin') body = toolAdmin();
+  else if (view === 'cam') body = camView();
+  else if (view.indexOf('dept-') === 0) body = deptView(view.slice(5));
   else if (emp) body = h('div', {}, h('h1', {}, emp.n + ' - ' + emp.r), h('p', { class: 'sub' }, emp.d), project.jobs.includes(emp.id) ? note('أمر المدير', [project.topic, project.pal ? ' (مع ألوان صورتك)' : '']) : null, emp.tool());
   else body = org();
   app.replaceChildren(...[header(), view !== 'org' ? h('div', { class: 'topbar' }, btn('← الهيكل', () => show('org'), 'small')) : null, body, footer()].filter(Boolean));
@@ -394,7 +587,7 @@ function footer() {
 let deferred = null; window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; const b = document.getElementById('inst'); if (b) b.classList.remove('hidden'); });
 function installBtn() { const b = h('button', { id: 'inst', type: 'button', class: 'btn primary ' + (deferred ? '' : 'hidden'), onclick: async () => { if (deferred) { deferred.prompt(); deferred = null; b.classList.add('hidden'); } } }, 'ثبّت التطبيق على جوالك'); return h('div', {}, b, h('p', { class: 'sub' }, 'للتثبيت: في Chrome اختر "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية". في آيفون: زر المشاركة ثم "إضافة إلى الشاشة الرئيسية".')); }
 function org() {
-  return h('div', {}, managerPanel(), h('h2', {}, 'هيكل الشركة'),
+  return h('div', {}, managerPanel(), h('div', { class: 'row' }, btn('🎥 كاميرا الشركة: شوف المبنى من فوق', () => show('cam'), 'primary')), h('h2', {}, 'هيكل الشركة'),
     h('div', { class: 'org' },
       h('button', { type: 'button', class: 'node top', onclick: () => show('mgr') }, h('b', {}, 'المدير'), h('span', {}, 'يستلم أمرك ويوزعه')),
       h('div', { class: 'vline' }),
@@ -402,5 +595,5 @@ function org() {
       h('div', { class: 'vline' }),
       h('div', { class: 'node dept' }, h('b', {}, 'قسم الموظفين'), h('div', { class: 'emps' }, EMPS.map(e => h('button', { type: 'button', class: 'node', onclick: () => show(e.id) }, h('b', {}, e.n), h('span', {}, e.r)))))));
 }
-show(EMPS.some(e => '#' + e.id === location.hash) || ['#mgr', '#admin'].includes(location.hash) ? location.hash.slice(1) : 'org');
+show(EMPS.some(e => '#' + e.id === location.hash) || ['#mgr', '#admin', '#cam'].includes(location.hash) || location.hash.indexOf('#dept-') === 0 ? location.hash.slice(1) : 'org');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
