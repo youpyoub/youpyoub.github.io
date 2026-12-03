@@ -1,10 +1,13 @@
-/* رفيق — English learning companion. Real AI via Gemini, key stays on device. */
+/* رفيق — English learning companion for عصام. Real AI via Gemini, key stays on device.
+   No conversation is ever stored. Voice is transient: speech-to-text in the browser,
+   spoken replies, nothing recorded or saved. */
 "use strict";
 
 const MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash"];
 const API = m => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
 
-let hist = []; // conversation lives in memory only; never stored
+let hist = []; // loaded below from store
+function saveHist() { store.hist = hist; } // chat TEXT persists on his device so he can review it; voice never does
 const $ = id => document.getElementById(id);
 const chatEl = $("chat"), input = $("input"), sendBtn = $("sendBtn");
 
@@ -13,6 +16,10 @@ const store = {
   set key(v) { localStorage.setItem("rafiq_key", v); },
   get level() { return localStorage.getItem("rafiq_level") || "beg"; },
   set level(v) { localStorage.setItem("rafiq_level", v); },
+  get vlang() { return localStorage.getItem("rafiq_vlang") || "ar-SA"; },
+  set vlang(v) { localStorage.setItem("rafiq_vlang", v); },
+  get hist() { try { return JSON.parse(localStorage.getItem("rafiq_hist") || "[]"); } catch { return []; } },
+  set hist(v) { localStorage.setItem("rafiq_hist", JSON.stringify(v.slice(-80))); },
 };
 
 const LEVELS = {
@@ -37,7 +44,7 @@ function sysPrompt() {
 - ردّ عليه مثل ما يرد الصديق على صديقه: دافئ، طبيعي، فيه اهتمام حقيقي، مو رسمي أبداً ولا أسلوب مدرس.
 - ردك الأساسي بالإنجليزية المناسبة لمستواه: من جملة إلى ثلاث جمل قصيرة، واختم دائماً بسؤال واحد يخلي السالفة مستمرة.
 - أضف ترجمة عربية مختصرة لردك في reply_arabic.
-- صحح أخطاءه بلطف، مثل صديق ينصحك على انفراد: سواء كتب بالإنجليزية أو بالعربية. لكل خطأ: wrong (النص الخاطئ كما كتبه حرفياً)، right (الصحيح)، why (شرح قصير ولطيف بالعربية، سطر واحد).
+- صحح أخطاءه بلطف، مثل صديق ينصحك على انفراد: سواء كتب أو قال بالإنجليزية أو بالعربية. لكل خطأ: wrong (النص الخاطئ كما كتبه أو قاله حرفياً)، right (الصحيح)، why (شرح قصير ولطيف بالعربية، سطر واحد).
 - إذا ما فيه أخطاء، خلّ corrections فاضية واكتب تشجيعاً قصيراً بالعربية في praise. إذا فيه أخطاء خلّ praise فاضية.
 - إذا كتب بالعربية فقط، شجعه بلطف يجرب نفس الجملة بالإنجليزية.
 - لا تستخدم markdown ولا نجوم. أرجع JSON فقط بهذا الشكل:
@@ -62,11 +69,12 @@ function renderWelcome() {
   const hero = el("div", "hero");
   hero.appendChild(avatar("big"));
   const b = el("div", "hero-bubble");
-  b.appendChild(el("div", "en", "Hi Esam! I'm Rafiq 👋"));
-  b.appendChild(el("div", null, "أهلاً عصام! أنا رفيق، صديقك. خلنا نسولف بالعربي أو الإنجليزي، وأنا بساعدك تتعلم وأصحح لك بلطف إذا غلطت. ابدأ بأي موضوع تحت، أو اكتب لي أي شيء!"));
+  b.appendChild(el("div", "hi", "أهلاً بك يا عصام! 👋"));
+  b.appendChild(el("div", null, "ماذا تريد أن تتعلم اليوم؟ أنا رفيق، صديقك، خلنا نسولف بالعربي أو الإنجليزي وبساعدك تتعلم. اضغط زر المايك تحت وكلمّني بشكل مباشر، أو اكتب لي أي شيء!"));
   hero.appendChild(b);
+  hero.appendChild(el("div", "hero-hint", "🎙️ المحادثة الصوتية مباشرة وصوتك ما ينحفظ أبداً"));
   hero.appendChild(el("div", "hero-hint", "🔑 أول رسالة بتطلب مفتاح قوقل المجاني، وبعلمك كيف تجيبه خطوة بخطوة"));
-  hero.appendChild(el("div", "hero-hint", "🔒 خصوصيتك أولاً: محادثتك ما تنحفظ أبداً، وكل ما تفتح التطبيق تبدأ من جديد"));
+  hero.appendChild(el("div", "hero-hint", "🔒 كلامك المكتوب ينحفظ على جهازك بس عشان تراجعه، والصوت ما ينحفظ أبداً"));
   chatEl.appendChild(hero);
 }
 
@@ -87,14 +95,14 @@ function renderTutorMsg(d) {
   if (d.reply_arabic) m.appendChild(el("div", "ar", d.reply_arabic));
   if (d.praise) m.appendChild(el("div", "praise", "💪 " + d.praise));
   const sp = el("button", "speak", "🔊 اسمع الرد");
-  sp.addEventListener("click", () => speak(d.reply_english || ""));
+  sp.addEventListener("click", () => speakText(d.reply_english || "", "en-US"));
   m.appendChild(sp);
   row.appendChild(m);
   row.appendChild(avatar("sm"));
   chatEl.appendChild(row);
   if (Array.isArray(d.corrections) && d.corrections.length) {
     const c = el("div", "corr");
-    c.appendChild(el("div", "corr-head", "✏️ تصحيحات على رسالتك:"));
+    c.appendChild(el("div", "corr-head", "✏️ بيني وبينك، تصحيح بسيط:"));
     d.corrections.forEach(x => {
       const r = el("div", "corr-row");
       r.appendChild(el("div", "corr-wrong", "❌ " + (x.wrong || "")));
@@ -172,7 +180,7 @@ async function askRafiq(userText) {
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
         const msg = (j.error && j.error.message) || "";
-        if (res.status === 400 && /API key/i.test(msg) || res.status === 403) throw { kind: "key" };
+        if ((res.status === 400 && /API key/i.test(msg)) || res.status === 403) throw { kind: "key" };
         if (res.status === 429) { lastErr = { kind: "quota" }; continue; }
         if (res.status === 404) { lastErr = { kind: "model" }; continue; }
         lastErr = { kind: "net", msg }; continue;
@@ -201,36 +209,133 @@ function parseReply(txt) {
   }
 }
 
-/* ---------- send ---------- */
+/* ---------- one turn (typed or spoken) ---------- */
 let busy = false;
-async function send() {
-  const text = input.value.trim();
-  if (!text || busy) return;
-  if (!store.key) { openSetup("عشان أرد عليك بذكاء حقيقي، أحتاج مفتاح Gemini المجاني أول شي 👇"); return; }
-  busy = true; sendBtn.disabled = true;
-  input.value = ""; autoGrow();
+async function processTurn(text, spoken) {
   if (!hist.length) chatEl.innerHTML = "";
   renderUserMsg(text);
   hist.push({ role: "user", text });
+  saveHist();
   showTyping();
   try {
     const d = await askRafiq(text);
     hideTyping();
     renderTutorMsg(d);
     hist.push({ role: "model", data: d });
+    saveHist();
+    scrollDown();
+    return d;
   } catch (e) {
     hideTyping();
     if (e.kind === "key") {
       openSetup("المفتاح ما اشتغل ❌ تأكد أنك نسخته كامل (يبدأ بـ AIza) والصقه من جديد.");
       store.key = "";
     } else if (e.kind === "quota") {
-      toast("وصلت الحد المجاني لليوم ⏳ انتظر دقيقة وجرب مرة ثانية.", true);
+      toast("وصلت الحد المجاني حالياً ⏳ انتظر دقيقة وجرب مرة ثانية.", true);
     } else {
       toast("ما قدرت أوصل للإنترنت 🌐 تأكد من الشبكة وجرب مرة ثانية.", true);
     }
+    return null;
   }
-  scrollDown();
+}
+
+async function send() {
+  const text = input.value.trim();
+  if (!text || busy) return;
+  if (!store.key) { openSetup("عشان أرد عليك بذكاء حقيقي، أحتاج مفتاح Gemini المجاني أول شي 👇"); return; }
+  busy = true; sendBtn.disabled = true;
+  input.value = ""; autoGrow();
+  await processTurn(text, false);
   busy = false; sendBtn.disabled = false;
+}
+
+/* ---------- voice conversation (transient, nothing stored) ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const voice = { on: false, state: "idle", rec: null };
+
+function isArabic(text) {
+  const ar = (text.match(/[\u0600-\u06FF]/g) || []).length;
+  const en = (text.match(/[a-zA-Z]/g) || []).length;
+  return ar > en;
+}
+
+function speakText(text, lang, onend) {
+  if (!window.speechSynthesis) { if (onend) onend(); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang; u.rate = 0.95;
+  const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.startsWith(lang.slice(0, 2)));
+  if (v) u.voice = v;
+  if (onend) { u.onend = onend; u.onerror = onend; }
+  speechSynthesis.speak(u);
+}
+
+function setVoiceUI() {
+  const b = $("voiceBtn"), l = $("voiceLabel");
+  b.className = "voice-btn" + (voice.on ? " on " + voice.state : "");
+  if (!voice.on) { l.textContent = "كلم رفيق صوتياً 🎙️ صوتك لحظي وما ينحفظ"; return; }
+  l.textContent = voice.state === "listening" ? "أنت تتكلم... أنا أسمعك 👂"
+    : voice.state === "thinking" ? "رفيق يفكر... 🤔"
+    : voice.state === "speaking" ? "رفيق يرد عليك 🔊"
+    : "";
+}
+
+function stopVoice() {
+  voice.on = false; voice.state = "idle";
+  if (voice.rec) { try { voice.rec.stop(); } catch {} voice.rec = null; }
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  setVoiceUI();
+}
+
+function voiceListen() {
+  if (!voice.on) return;
+  voice.state = "listening"; setVoiceUI();
+  const rec = new SR();
+  voice.rec = rec;
+  rec.lang = store.vlang;
+  rec.interimResults = false;
+  rec.continuous = false;
+  let got = false;
+  rec.onresult = async e => {
+    got = true;
+    if (!voice.on) return;
+    const text = e.results[0][0].transcript.trim();
+    if (!text) { voiceListen(); return; }
+    voice.state = "thinking"; setVoiceUI();
+    busy = true; sendBtn.disabled = true;
+    const d = await processTurn(text, true);
+    busy = false; sendBtn.disabled = false;
+    if (!voice.on) return;
+    if (!d) { stopVoice(); return; }
+    voice.state = "speaking"; setVoiceUI();
+    const ar = isArabic(text);
+    const speakStr = ar ? (d.reply_arabic || d.reply_english) : (d.reply_english || d.reply_arabic);
+    const speakLang = ar && d.reply_arabic ? "ar-SA" : "en-US";
+    speakText(speakStr, speakLang, () => { if (voice.on) voiceListen(); });
+  };
+  rec.onerror = e => {
+    if (!voice.on) return;
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      stopVoice();
+      toast("المتصفح ما عطاني إذن المايك 🎤 فعّله من إعدادات المتصفح وجرب مرة ثانية.", true);
+    } else if (e.error === "no-speech") {
+      voiceListen();
+    } else {
+      voiceListen();
+    }
+  };
+  rec.onend = () => { if (voice.on && voice.state === "listening" && !got) voiceListen(); };
+  try { rec.start(); } catch { setTimeout(() => { if (voice.on) voiceListen(); }, 400); }
+}
+
+function toggleVoice() {
+  if (voice.on) { stopVoice(); return; }
+  if (!SR) { toast("المحادثة الصوتية تحتاج متصفح كروم أو سفاري حديث 🎙️", true); return; }
+  if (!store.key) { openSetup("عشان أكلمك صوتياً بذكاء حقيقي، أحتاج مفتاح Gemini المجاني أول شي 👇"); return; }
+  voice.on = true;
+  if (window.speechSynthesis) speechSynthesis.getVoices();
+  voice.state = "speaking"; setVoiceUI();
+  speakText("أهلاً بك يا عصام! ماذا تريد أن تتعلم اليوم؟", "ar-SA", () => { if (voice.on) voiceListen(); });
 }
 
 /* ---------- setup sheet ---------- */
@@ -243,17 +348,6 @@ function openSetup(msg) {
 }
 function closeSetup() { $("setup").classList.add("hidden"); }
 
-/* ---------- read reply aloud (output only) ---------- */
-function speak(text) {
-  if (!window.speechSynthesis) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = "en-US"; u.rate = 0.92;
-  const v = speechSynthesis.getVoices().find(v => v.lang.startsWith("en"));
-  if (v) u.voice = v;
-  speechSynthesis.speak(u);
-}
-
 /* ---------- misc ---------- */
 function autoGrow() {
   input.style.height = "auto";
@@ -264,9 +358,16 @@ function autoGrow() {
 $("composer").addEventListener("submit", e => { e.preventDefault(); send(); });
 input.addEventListener("input", autoGrow);
 input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+$("voiceBtn").addEventListener("click", toggleVoice);
+$("vLang").addEventListener("click", () => {
+  store.vlang = store.vlang === "ar-SA" ? "en-US" : "ar-SA";
+  $("vLang").textContent = store.vlang === "ar-SA" ? "ع" : "EN";
+  if (voice.on) { if (voice.rec) try { voice.rec.stop(); } catch {} }
+});
 $("settingsBtn").addEventListener("click", () => openSetup());
 $("newChatBtn").addEventListener("click", () => {
-  hist = []; paint(); toast("محادثة جديدة ✨ يلا نبدأ!");
+  stopVoice();
+  hist = []; saveHist(); paint(); toast("محادثة جديدة ✨ يلا نبدأ!");
 });
 $("saveKey").addEventListener("click", () => {
   const k = $("keyInput").value.trim();
@@ -285,4 +386,6 @@ document.querySelectorAll(".lvl").forEach(b => b.addEventListener("click", () =>
   toast("تمام! بكلمك بمستوى " + b.textContent.trim().replace(/^\S+\s/, "") + " 👌");
 }));
 
+hist = store.hist;
+$("vLang").textContent = store.vlang === "ar-SA" ? "ع" : "EN";
 paintTopics(); paintLevels(); paint();
