@@ -420,6 +420,8 @@ function toolSanad(key) {
 
 /* ---------- Manager (keyword router) ---------- */
 const EMPS = [
+  { id: 'adm', n: 'نايف', r: 'مدير المكتب', d: 'قائمة مهامك اليومية', tool: toolAdmin, re: /مهمة|مهام|تذكير|مشاوير/ },
+  { id: 'app', n: 'ياسر', r: 'مخطط التطبيقات', d: 'يجهز خطة تطبيق: شاشات ومزايا', tool: toolApp, re: /تطبيق|برنامج|موقع|برمجة/ },
   { id: 'excel', n: 'خالد', r: 'موظف إكسل', d: 'جداول ومعادلات', tool: toolExcel, re: /اكسل|إكسل|excel|جدول|معادل|حساب/i },
   { id: 'word', n: 'سارة', r: 'موظفة وورد', d: 'خطابات وطلبات وتقارير', tool: toolWord, re: /وورد|word|خطاب|تقرير|استقال|اجازة|إجازة/i },
   { id: 'design', n: 'ليلى', r: 'مصممة', d: 'سيرة ذاتية وPDF وبوستات وألوان الصور', tool: () => h('div', {}, toolCV(), toolPoster(), toolPhoto()), re: /تصميم|بوست|pdf|سيرة|cv|شعار|بطاقة/i },
@@ -437,6 +439,14 @@ const EMPS = [
   { id: 'stax', n: 'طارق', r: 'سند: الضرائب والتجارة والعمل', d: 'ضرائب وسجل تجاري واستقدام عمالة منزلية', tool: () => toolSanad('stax'), re: /ضريبة|ضرائب|سجل تجاري|استقدام|عمالة|خادمة/ },
   { id: 'sfin', n: 'شيماء', r: 'سند: المستهلك والمالية والتأمين', d: 'شكاوى وتأمين وقروض وتقرير ملاءة', tool: () => toolSanad('sfin'), re: /سند|شكوى|مستهلك|تأمين|قرض|ملاءة|رقم المستفيد/ },
 ];
+function toolApp() {
+  const st = { name: project.topic || '', kind: 'tools' }; const out = h('div');
+  const KINDS = { tools: ['أداة', ['شاشة رئيسية فيها الأزرار الأساسية', 'شاشة الإدخال', 'شاشة النتيجة مع زر نسخ وتنزيل', 'شاشة الإعدادات'], ['إدخال بيانات', 'حساب أو تجهيز نتيجة', 'حفظ على الجهاز']], shop: ['متجر', ['الرئيسية وعرض المنتجات', 'صفحة المنتج', 'السلة', 'إتمام الطلب', 'حسابي'], ['قائمة منتجات', 'سلة', 'طلبات', 'بحث']], info: ['تعريفي', ['الرئيسية', 'من نحن', 'الخدمات', 'تواصل معنا'], ['نبذة', 'قائمة خدمات', 'أزرار اتصال وواتساب']], track: ['متابعة', ['لوحة المتابعة', 'إضافة عنصر', 'قائمة العناصر', 'تقارير بسيطة'], ['تسجيل يومي', 'تذكيرات', 'رسم تقدم']] };
+  const upd = () => { const k = KINDS[st.kind], nm = st.name || 'تطبيقي'; const t = `خطة تطبيق: ${nm}\nالنوع: ${k[0]}\n\nالشاشات:\n${k[1].map((x, i) => (i + 1) + '. ' + x).join('\n')}\n\nالمزايا:\n${k[2].map(x => '- ' + x).join('\n')}\n\nالخطوة التالية: ابدأ بأبسط شاشتين وجربهما على جوالك قبل ما تضيف الباقي.`;
+    out.replaceChildren(h('div', { class: 'paper pre' }, t), h('div', { class: 'row' }, copyBtn(() => t, 'انسخ الخطة'), btn('نزّل نصا', () => download('خطة-تطبيق.txt', 'text/plain', t), 'small')), note('بصراحة', 'ياسر يجهز لك الخطة فقط ولا يبني التطبيق هنا. لبناء التطبيق الفعلي اطلب ذلك من مساعدك في واتساب.')); };
+  upd();
+  return h('div', {}, h('h2', {}, 'مخطط التطبيقات'), text('اسم التطبيق أو فكرته', st.name, v => { st.name = v; upd(); }).el, chips(Object.entries(KINDS).map(([v, a]) => ({ value: v, label: a[0] })), 'tools', v => { st.kind = v; upd(); }), out);
+}
 function digits(t) { return t.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)); }
 function parseCommand(raw) {
   const t = digits(raw); const f = {};
@@ -489,6 +499,8 @@ function deliverable(id) {
     career: ['أسئلة المقابلة', (QS.gen || []).slice(0, 3).map((q, i) => (i + 1) + '. ' + q).join('\n') + '\n\nأجب بطريقة STAR.'],
     tech: ['خطوات الفحص الأولى', (KB[0] ? KB[0].t + ':\n' + KB[0].s.map((x, i) => (i + 1) + '. ' + x).join('\n') : '')],
     meet: ['محضر اجتماع', `الموضوع: ${T}\nالتاريخ: ........\nالحضور: ........\n\nجدول الأعمال:\n1. ........\n\nالقرارات:\n- ........\n\nالمهام (من / ماذا / متى):\n- ........`],
+    adm: ['قائمة مهامك', 'المهمة الأولى: ' + T + '\nثم: راجع ما أنجزه الفريق\nثم: حدد موعد المتابعة\n\nأضفها وتابعها في مكتب نايف.'],
+    app: ['خطة تطبيق', 'اسم/فكرة: ' + T + '\nالشاشات: رئيسية، إدخال، نتيجة، إعدادات\nالمزايا: إدخال، تجهيز النتيجة، حفظ على الجهاز\nالتفاصيل في مكتب ياسر. يجهز الخطة فقط ولا يبني التطبيق.'],
     focus: ['جلسة تركيز', `جلسة بومودورو: 25 دقيقة عمل على "${T}" ثم 5 دقائق راحة، كرر 4 مرات ثم راحة طويلة.\nالمؤقت الجاهز في مكتب يوسف.`]
   };
   if (D[id]) return D[id];
@@ -502,10 +514,10 @@ function liveBoard() {
   wrap.append(head);
   let lastD = null;
   DEPTS.flatMap(d => d.emps.filter(i => project.jobs.includes(i)).map(i => [d, i])).forEach(([d, id]) => {
-    if (d !== lastD) { lastD = d; const hd = h('div', { class: 'ldept' }, d.name); hd.style.borderColor = d.color; hd.style.color = d.color; wrap.append(hd); }
+    if (d !== lastD) { lastD = d; const hd = h('div', { class: 'ldept' }, d.name); hd.style.background = d.color; wrap.append(hd); }
     const e = EMPS.find(x => x.id === id); const av = h('span', { class: 'lav' }, e.n[0]); av.style.background = ECOLORS[id] || '#6b2fc9';
     const st = h('span', { class: 'lst' }, ''); const pb = h('div', { class: 'lbar sm' }, h('i')); const slot = h('div');
-    const row = h('div', { class: 'lrow' }, h('div', { class: 'ltop' }, av, h('div', { class: 'lname' }, h('b', {}, e.n), h('small', {}, e.r)), st), pb, slot);
+    const row = h('div', { class: 'lrow', style: '--ec:' + colOf(id) }, h('div', { class: 'ltop' }, av, h('div', { class: 'lname' }, h('b', {}, e.n), h('small', {}, e.r)), st), pb, slot);
     rows[id] = { row, av, st, pb, slot, shown: false }; wrap.append(row);
   });
   const upd = s => {
@@ -513,7 +525,7 @@ function liveBoard() {
     project.jobs.forEach(id => {
       const R = rows[id], it = LIVE.items[id]; const fin = (it && it.done) || (!it && project.done.includes(id)); if (fin) d++;
       const p = fin ? 1 : it ? it.p : 0; R.pb.firstChild.style.width = Math.round(p * 100) + '%';
-      R.st.textContent = fin ? 'جاهز ✓' : liveStatus(it, id); R.row.classList.toggle('on', !fin && it && it.p > 0); R.row.classList.toggle('fin', !!fin);
+      R.st.textContent = fin ? 'جاهز ✓' : liveStatus(it, id); R.st.className = 'lst ' + (fin ? 'f' : it && it.p > 0 ? 'w' : ''); R.row.classList.toggle('on', !fin && it && it.p > 0); R.row.classList.toggle('fin', !!fin);
       if (fin && !R.shown) {
         R.shown = true; const [t, body] = deliverable(id);
         R.slot.append(h('div', { class: 'ldone' }, h('h4', {}, '📄 ' + t), h('div', { class: 'paper pre' }, body), h('div', { class: 'row' }, copyBtn(() => body), btn('نزّل', () => download(t + '.txt', 'text/plain', body), 'small'), btn('افتح مكتبه', () => show(id), 'small primary'))));
@@ -557,12 +569,14 @@ function toolManager() { return managerPanel(); }
 
 /* ---------- Company camera (top-down floor plan) ---------- */
 const DEPTS = [
-  { id: 'content', name: 'قسم المحتوى والتصميم', color: '#6b2fc9', tint: '#f1eafc', emps: ['design', 'social', 'word', 'writer'] },
-  { id: 'money', name: 'قسم المالية والتخطيط', color: '#0e7a5f', tint: '#e6f4ef', emps: ['excel', 'acc', 'travel', 'career'] },
-  { id: 'support', name: 'قسم الدعم والتطوير', color: '#b45309', tint: '#fdf0e2', emps: ['coach', 'tech', 'meet', 'focus'] },
+  { id: 'admin', name: 'قسم الإدارة', color: '#0f766e', tint: '#e0f4f1', emps: ['adm', 'meet', 'focus'] },
+  { id: 'content', name: 'قسم المحتوى والتصميم', color: '#c026d3', tint: '#fbeafe', emps: ['design', 'social', 'word', 'writer'] },
+  { id: 'money', name: 'قسم المالية والحسابات', color: '#047857', tint: '#e3f5ec', emps: ['excel', 'acc'] },
+  { id: 'life', name: 'قسم التخطيط والتدريب', color: '#ea580c', tint: '#fdeedd', emps: ['coach', 'travel', 'career'] },
+  { id: 'dev', name: 'قسم التطبيقات والدعم الفني', color: '#7e22ce', tint: '#f1e6fb', emps: ['app', 'tech'] },
   { id: 'sanad', name: 'مكتب سند للخدمات الحكومية والإلكترونية', color: '#0369a1', tint: '#e3f0f8', emps: ['sid', 'smun', 'stax', 'sfin'] },
 ];
-const ECOLORS = { design: '#c026d3', social: '#e11d48', word: '#7c3aed', writer: '#4f46e5', excel: '#047857', acc: '#0d9488', travel: '#0284c7', career: '#65a30d', coach: '#ea580c', tech: '#ca8a04', meet: '#0891b2', focus: '#dc2626', sid: '#2563eb', smun: '#db2777', stax: '#92400e', sfin: '#475569' };
+const ECOLORS = { adm: '#0f766e', app: '#7e22ce', design: '#c026d3', social: '#e11d48', word: '#7c3aed', writer: '#4f46e5', excel: '#047857', acc: '#0d9488', travel: '#0284c7', career: '#65a30d', coach: '#ea580c', tech: '#ca8a04', meet: '#0891b2', focus: '#dc2626', sid: '#2563eb', smun: '#db2777', stax: '#92400e', sfin: '#475569' };
 const SVGNS = 'http://www.w3.org/2000/svg';
 function sv(tag, attrs, ...kids) {
   const e = document.createElementNS(SVGNS, tag);
@@ -575,98 +589,110 @@ function sv(tag, attrs, ...kids) {
   return e;
 }
 let camClock = null;
-function deskCluster(cx, cy, emp, delay) {
+function deptOf(id) { return DEPTS.find(d => d.emps.includes(id)); }
+function colOf(id) { return ECOLORS[id] || '#6b2fc9'; }
+function deskCluster(cx, cy, emp, delay, dcol) {
   const hasJob = project.jobs.includes(emp.id) && !project.done.includes(emp.id);
-  const isDone = project.done.includes(emp.id);
+  const isDone = project.done.includes(emp.id); const ec = colOf(emp.id); const jb = project.jobs.includes(emp.id);
   return sv('g', { onclick: () => show(emp.id), style: 'cursor:pointer' },
-    sv('rect', { x: cx - 46, y: cy - 28, width: 92, height: 50, rx: 8, fill: '#b08968', stroke: '#8d6b52', 'stroke-width': 2 }),
+    sv('rect', { x: cx - 51, y: cy - 36, width: 102, height: 138, rx: 10, fill: ec, opacity: 0.14 }),
+    sv('rect', { x: cx - 46, y: cy - 28, width: 92, height: 50, rx: 8, fill: '#b08968', stroke: ec, 'stroke-width': 3 }),
     sv('rect', { x: cx - 16, y: cy - 21, width: 32, height: 20, rx: 3, fill: '#374151' }),
-    sv('rect', { x: cx - 12, y: cy - 17, width: 24, height: 12, rx: 2, fill: '#93c5fd' }),
+    sv('rect', { x: cx - 12, y: cy - 17, width: 24, height: 12, rx: 2, fill: hasJob ? '#86efac' : '#93c5fd', 'class': 'scr-' + emp.id }),
     sv('circle', { cx: cx + 31, cy: cy - 8, r: 5, fill: '#fff', stroke: '#9ca3af' }),
-    sv('rect', { x: cx - 19, y: cy + 30, width: 38, height: 16, rx: 8, fill: '#4b5563' }),
-    sv('circle', { cx: cx, cy: cy + 40, r: 17, fill: ECOLORS[emp.id] || '#111', 'class': 'cam-p', style: 'animation-delay:' + delay + 's' }),
+    sv('rect', { x: cx - 19, y: cy + 30, width: 38, height: 16, rx: 8, fill: ec }),
+    sv('circle', { cx: cx, cy: cy + 40, r: 17, fill: '#111', stroke: ec, 'stroke-width': 4, 'class': 'cam-p pp-' + emp.id, style: 'animation-delay:' + delay + 's' }),
     sv('text', { x: cx, y: cy + 45, 'text-anchor': 'middle', 'font-size': 13, fill: '#fff', style: 'pointer-events:none' }, emp.n[0]),
-    sv('text', { x: cx, y: cy + 82, 'text-anchor': 'middle', 'font-size': 13, fill: '#1f2937' }, emp.n),
-    hasJob ? sv('circle', { cx: cx + 40, cy: cy + 18, r: 6, fill: '#16a34a', 'class': 'cam-live' }) : null,
-    sv('rect', { x: cx - 36, y: cy + 90, width: 72, height: 7, rx: 3, fill: '#e5e7eb', 'class': 'rb-' + emp.id, style: 'display:' + (project.jobs.includes(emp.id) ? 'block' : 'none') }),
-    sv('rect', { x: cx - 36, y: cy + 90, width: isDone ? 72 : 0, height: 7, rx: 3, fill: isDone ? '#0d9488' : '#16a34a', 'class': 'rf-' + emp.id, style: 'display:' + (project.jobs.includes(emp.id) ? 'block' : 'none') }),
-    isDone ? sv('circle', { cx: cx + 40, cy: cy + 18, r: 6, fill: '#0d9488' }) : null);
+    sv('text', { x: cx, y: cy + 74, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 'bold', fill: ec }, emp.n),
+    hasJob ? sv('circle', { cx: cx + 40, cy: cy + 18, r: 6, fill: '#16a34a', 'class': 'cam-live dot-' + emp.id }) : sv('circle', { cx: cx + 40, cy: cy + 18, r: 6, fill: isDone ? '#0d9488' : '#cbd5e1', 'class': 'dot-' + emp.id }),
+    sv('rect', { x: cx - 36, y: cy + 84, width: 72, height: 8, rx: 4, fill: '#e5e7eb', 'class': 'rb-' + emp.id, style: 'display:' + (jb ? 'block' : 'none') }),
+    sv('rect', { x: cx - 36, y: cy + 84, width: isDone ? 72 : 0, height: 8, rx: 4, fill: isDone ? '#0d9488' : '#16a34a', 'class': 'rf-' + emp.id, style: 'display:' + (jb ? 'block' : 'none') }));
 }
 function camView() {
-  const svg = sv('svg', { viewBox: '0 0 940 700', 'class': 'camsvg', role: 'img', 'aria-label': 'مبنى الشركة من فوق' });
-  svg.append(sv('rect', { x: 8, y: 8, width: 924, height: 684, rx: 18, fill: '#f6f4f1', stroke: '#d6d0c8', 'stroke-width': 3 }));
-  // camera HUD
-  svg.append(sv('circle', { cx: 34, cy: 34, r: 7, fill: '#dc2626', 'class': 'cam-rec' }));
-  svg.append(sv('text', { x: 48, y: 40, 'font-size': 16, fill: '#6b7280', 'font-family': 'monospace', 'text-anchor': 'start', direction: 'ltr' }, 'REC'));
-  svg.append(sv('text', { x: 916, y: 40, 'text-anchor': 'end', 'font-size': 16, fill: '#6b7280', 'font-family': 'monospace', id: 'camclock', direction: 'ltr' }, ''));
-  svg.append(sv('text', { x: 470, y: 40, 'text-anchor': 'middle', 'font-size': 15, fill: '#6b7280' }, 'كاميرا ٠١ - الطابق الأول'));
-  // manager office
-  const mg = sv('g', { onclick: () => show('mgr'), style: 'cursor:pointer' },
-    sv('rect', { x: 320, y: 52, width: 300, height: 132, rx: 12, fill: '#e9e5e0', stroke: '#9ca3af', 'stroke-width': 3 }),
-    sv('text', { x: 470, y: 84, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': 'bold', fill: '#374151' }, 'مكتب المدير'),
-    sv('rect', { x: 420, y: 100, width: 100, height: 46, rx: 8, fill: '#b08968', stroke: '#8d6b52', 'stroke-width': 2 }),
-    sv('rect', { x: 454, y: 108, width: 32, height: 20, rx: 3, fill: '#374151' }),
-    sv('rect', { x: 458, y: 112, width: 24, height: 12, rx: 2, fill: '#93c5fd' }),
-    sv('rect', { x: 451, y: 152, width: 38, height: 16, rx: 8, fill: '#4b5563' }),
-    sv('circle', { cx: 470, cy: 162, r: 17, fill: '#111', 'class': 'cam-p' }),
-    sv('text', { x: 470, y: 167, 'text-anchor': 'middle', 'font-size': 13, fill: '#fff', style: 'pointer-events:none' }, 'م'));
-  svg.append(mg);
-  // department rooms
-  const rw = 440, rh = 232;
+  const W = 480, rh = 206, step = 218, y0 = 222, H = y0 + DEPTS.length * step + 6;
+  const svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, 'class': 'camsvg', role: 'img', 'aria-label': 'مبنى الشركة من فوق' });
+  svg.append(sv('rect', { x: 4, y: 4, width: W - 8, height: H - 8, rx: 16, fill: '#f6f4f1', stroke: '#d6d0c8', 'stroke-width': 3 }));
+  svg.append(sv('circle', { cx: 28, cy: 28, r: 7, fill: '#dc2626', 'class': 'cam-rec' }));
+  svg.append(sv('text', { x: 42, y: 34, 'font-size': 14, fill: '#6b7280', 'font-family': 'monospace', 'text-anchor': 'start', direction: 'ltr' }, 'REC'));
+  svg.append(sv('text', { x: W - 18, y: 34, 'text-anchor': 'end', 'font-size': 14, fill: '#6b7280', 'font-family': 'monospace', id: 'camclock', direction: 'ltr' }, ''));
+  svg.append(sv('text', { x: W / 2, y: 34, 'text-anchor': 'middle', 'font-size': 14, fill: '#6b7280' }, 'كاميرا الشركة - من فوق'));
+  // manager department
+  const mc = '#6b2fc9';
+  svg.append(sv('g', { onclick: () => show('mgr'), style: 'cursor:pointer' },
+    sv('rect', { x: 12, y: 50, width: W - 24, height: 160, rx: 12, fill: '#efe7fb', stroke: mc, 'stroke-width': 3 }),
+    sv('rect', { x: 12, y: 50, width: W - 24, height: 38, rx: 12, fill: mc }),
+    sv('text', { x: W / 2, y: 75, 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 'bold', fill: '#fff' }, 'قسم المدير'),
+    sv('rect', { x: 60, y: 108, width: 110, height: 50, rx: 8, fill: '#b08968', stroke: mc, 'stroke-width': 3 }),
+    sv('rect', { x: 100, y: 114, width: 32, height: 20, rx: 3, fill: '#374151' }),
+    sv('rect', { x: 104, y: 118, width: 24, height: 12, rx: 2, fill: '#c4b5fd' }),
+    sv('rect', { x: 97, y: 166, width: 38, height: 16, rx: 8, fill: mc }),
+    sv('circle', { cx: 116, cy: 176, r: 17, fill: '#111', stroke: mc, 'stroke-width': 4, 'class': 'cam-p' }),
+    sv('text', { x: 116, y: 181, 'text-anchor': 'middle', 'font-size': 13, fill: '#fff', style: 'pointer-events:none' }, 'م'),
+    sv('text', { x: 116, y: 204, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 'bold', fill: mc }, 'المدير'),
+    sv('rect', { x: 210, y: 112, width: 238, height: 44, rx: 22, fill: mc }),
+    sv('text', { x: 329, y: 140, 'text-anchor': 'middle', 'font-size': 16, 'font-weight': 'bold', fill: '#fff' }, 'أعطِ المدير أمرك'),
+    sv('text', { id: 'camcount', x: 329, y: 182, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 'bold', fill: mc }, '')));
   DEPTS.forEach((d, di) => {
-    const x = 24 + (di % 2) * 450, ry = 206 + Math.floor(di / 2) * 246;
+    const x = 12, ry = y0 + di * step, n = d.emps.length;
     const room = sv('g', {},
-      sv('rect', { x: x, y: ry, width: rw, height: rh, rx: 12, fill: d.tint, stroke: d.color, 'stroke-width': 3 }),
+      sv('rect', { x: x, y: ry, width: W - 24, height: rh, rx: 12, fill: d.tint, stroke: d.color, 'stroke-width': 3 }),
       sv('g', { onclick: () => show('dept-' + d.id), style: 'cursor:pointer' },
-        sv('rect', { x: x + 8, y: ry + 8, width: rw - 16, height: 50, rx: 8, fill: 'transparent' }),
-        sv('text', { x: x + rw / 2, y: ry + 30, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': 'bold', fill: d.color }, d.name),
-        sv('text', { x: x + rw / 2, y: ry + 51, 'text-anchor': 'middle', 'font-size': 12, fill: d.color }, 'اضغط هنا لعرض خدمات القسم')));
-    d.emps.forEach((eid, i) => {
-      const emp = EMPS.find(e => e.id === eid);
-      room.append(deskCluster(x + 62 + i * 108, ry + 98, emp, (di * 4 + i) * 0.35));
-    });
+        sv('rect', { x: x, y: ry, width: W - 24, height: 44, rx: 12, fill: d.color }),
+        sv('text', { x: W / 2, y: ry + 20, 'text-anchor': 'middle', 'font-size': 16, 'font-weight': 'bold', fill: '#fff' }, d.name),
+        sv('text', { x: W / 2, y: ry + 37, 'text-anchor': 'middle', 'font-size': 11, fill: '#fff', id: 'rs-' + d.id }, 'اضغط لعرض خدمات القسم')));
+    d.emps.forEach((eid, i) => room.append(deskCluster(x + 66 + (4 - n) * 54 + i * 108, ry + 90, EMPS.find(e => e.id === eid), (di * 4 + i) * 0.35, d.color)));
     svg.append(room);
   });
   if (camClock) clearInterval(camClock);
   const clk = () => { const el = document.getElementById('camclock'); if (el) { el.textContent = new Date().toLocaleTimeString('ar-OM-u-nu-latn', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); return; } if (!document.querySelector('.camsvg')) { clearInterval(camClock); camClock = null; } };
   camClock = setInterval(clk, 1000); setTimeout(clk, 50);
-  const working = project.jobs.filter(j => !project.done.includes(j)).length;
-  const camTick = () => { if (!document.querySelector('.camsvg')) return false; let d = 0; project.jobs.forEach(id => { const it = LIVE.items[id]; const fin = (it && it.done) || project.done.includes(id); if (fin) d++; const p = fin ? 1 : it ? it.p : 0; document.querySelectorAll('.rf-' + id).forEach(r => { r.setAttribute('width', Math.round(72 * p)); r.setAttribute('fill', fin ? '#0d9488' : '#16a34a'); }); });
-    const ct = document.getElementById('camcount'); if (ct) ct.textContent = project.jobs.length ? (d === project.jobs.length ? '✓ منجز ' + d + '/' + project.jobs.length : '⚙ شغالين: منجز ' + d + '/' + project.jobs.length) : 'لا توجد مهام'; return true; };
-  svg.append(sv('text', { id: 'camcount', x: 700, y: 40, 'text-anchor': 'middle', 'font-size': 16, 'font-weight': 'bold', fill: '#6b2fc9' }, ''));
+  const camTick = () => {
+    if (!document.querySelector('.camsvg')) return false; let d = 0;
+    EMPS.forEach(e => {
+      const id = e.id, jb = project.jobs.includes(id), it = LIVE.items[id]; const fin = jb && ((it && it.done) || (!it && project.done.includes(id))); if (fin) d++;
+      const p = fin ? 1 : it ? it.p : 0, work = jb && !fin && it && it.p > 0;
+      document.querySelectorAll('.rf-' + id).forEach(r => { r.setAttribute('width', Math.round(72 * p)); r.setAttribute('fill', fin ? '#0d9488' : '#16a34a'); });
+      document.querySelectorAll('.dot-' + id).forEach(r => { r.setAttribute('fill', fin ? '#0d9488' : jb ? '#16a34a' : '#cbd5e1'); r.setAttribute('class', 'dot-' + id + (work ? ' cam-live' : '')); });
+      document.querySelectorAll('.scr-' + id).forEach(r => r.setAttribute('fill', fin ? '#5eead4' : work ? '#86efac' : jb ? '#fde68a' : '#93c5fd'));
+    });
+    DEPTS.forEach(dp => { const js = dp.emps.filter(i => project.jobs.includes(i)); const dn = js.filter(i => (LIVE.items[i] && LIVE.items[i].done) || (!LIVE.items[i] && project.done.includes(i))).length; const el = document.getElementById('rs-' + dp.id); if (el) el.textContent = js.length ? (dn === js.length ? '✓ أنجزوا ' + dn + ' من ' + js.length : '⚙ يشتغلون: أنجزوا ' + dn + ' من ' + js.length) : 'لا مهام الحين - اضغط لعرض الخدمات'; });
+    const ct = document.getElementById('camcount'); if (ct) ct.textContent = project.jobs.length ? (d === project.jobs.length ? '✓ المنجز ' + d + ' من ' + project.jobs.length : '⚙ شغالين: المنجز ' + d + ' من ' + project.jobs.length) : 'جاهزون لأمرك';
+    return true;
+  };
   LIVE.subs.push(camTick); camTick();
-  return h('div', {}, h('h1', {}, 'كاميرا الشركة'),
-    h('p', { class: 'sub' }, 'مبنى ديوان من فوق: مكتب المدير وأربعة أقسام، كل قسم فيه ٤ موظفين على طاولاتهم. اضغط أي موظف يفتح مكتبه، واضغط اسم القسم تشوف خدماته.'),
+  return h('div', {},
+    h('div', { class: 'legend' }, h('span', { class: 'lg g' }, 'أخضر: يشتغل'), h('span', { class: 'lg t' }, 'فيروزي: أنجز'), h('span', { class: 'lg y' }, 'أصفر: بانتظار'), h('span', { class: 'lg s' }, 'رمادي: مستريح')),
     svg,
-    h('p', { class: 'sub' }, 'النقطة الخضراء النابضة: الموظف عنده مهمة من أمر المدير' + (working ? ' (' + working + ' شغالين الحين)' : '') + '. النقطة الثابتة: مهمته منجزة. الساعة والتسجيل شكل الكاميرا فقط.'));
+    h('p', { class: 'sub' }, 'اضغط اسم القسم لخدماته، واضغط أي موظف لمكتبه، واضغط قسم المدير لتعطيه أمرك. الموظفون أدوات جاهزة وليسوا ذكاء اصطناعي، والكاميرا رسم يحاكي الشغل.'));
 }
 function deptView(id) {
   const d = DEPTS.find(x => x.id === id);
   if (!d) return org();
-  return h('div', {},
-    h('h1', { style: 'color:' + d.color }, d.name),
+  return h('div', { class: 'ecol', style: '--ec:' + d.color },
+    h('div', { class: 'ebanner', style: 'background:' + d.color }, h('h1', {}, d.name)),
     d.id === 'sanad' ? note('دليل خدمات سند', 'مكتب سند الحقيقي في عمان مركز مرخص ينجز معاملات حكومية نيابة عنك. هنا نعرض لك الخدمات وما تحتاجه عادة، والتنفيذ يتم عبر مركز سند أو بوابة الجهة الرسمية.') : null,
     h('p', { class: 'sub' }, 'خدمات القسم وموظفوه الأربعة:'),
     ...d.emps.map(eid => { const e = EMPS.find(x => x.id === eid); return h('div', { class: 'paper' }, h('h3', {}, e.n + ' - ' + e.r), h('p', {}, e.d), h('div', { class: 'row' }, btn('افتح مكتبه', () => show(e.id), 'small primary'))); }),
-    h('div', { class: 'row' }, btn('🎥 ارجع للكاميرا', () => show('cam'), 'small')));
+    h('div', { class: 'row' }, btn('🎥 ارجع للكاميرا', () => show('cam'), 'small primary')));
 }
 
 /* ---------- Views ---------- */
 const app = document.getElementById('app');
 function show(view) {
-  window.scrollTo(0, 0); location.hash = view === 'org' ? '' : view;
-  const emp = EMPS.find(e => e.id === view || (view === 'design' && e.id === 'design'));
+  window.scrollTo(0, 0); location.hash = view === 'cam' ? '' : view;
+  const emp = EMPS.find(e => e.id === view);
   let body;
   if (view === 'org') body = org();
-  else if (view === 'mgr') body = toolManager();
+  else if (view === 'mgr') body = h('div', { class: 'ecol', style: '--ec:#6b2fc9' }, h('div', { class: 'ebanner', style: 'background:#6b2fc9' }, h('h1', {}, 'قسم المدير'), h('p', {}, 'يستلم أمرك ويوزعه على كل الأقسام')), toolManager());
   else if (view === 'admin') body = toolAdmin();
   else if (view === 'cam') body = camView();
+  else if (view === 'home') body = camView();
   else if (view.indexOf('dept-') === 0) body = deptView(view.slice(5));
-  else if (emp) body = h('div', {}, h('h1', {}, emp.n + ' - ' + emp.r), h('p', { class: 'sub' }, emp.d), project.jobs.includes(emp.id) ? note('أمر المدير', [project.topic, project.pal ? ' (مع ألوان صورتك)' : '']) : null, emp.tool());
+  else if (emp) body = h('div', { class: 'ecol', style: '--ec:' + colOf(emp.id) }, h('div', { class: 'ebanner', style: 'background:' + colOf(emp.id) }, h('h1', {}, emp.n + ' - ' + emp.r), h('p', {}, emp.d + (deptOf(emp.id) ? ' | ' + deptOf(emp.id).name : ''))), project.jobs.includes(emp.id) ? note('أمر المدير', [project.topic, project.pal ? ' (مع ألوان صورتك)' : '']) : null, emp.tool());
   else body = org();
-  app.replaceChildren(...[header(), view !== 'org' ? h('div', { class: 'topbar' }, btn('← الهيكل', () => show('org'), 'small')) : null, body, footer()].filter(Boolean));
+  app.replaceChildren(...[header(view === 'cam'), view !== 'cam' ? h('div', { class: 'topbar' }, btn('🎥 الكاميرا', () => show('cam'), 'small primary'), view !== 'org' ? btn('الهيكل', () => show('org'), 'small') : null) : null, body, footer()].filter(Boolean));
 }
-function header() { return h('div', { class: 'hero' }, h('img', { src: 'hero.svg', alt: 'شخص أسود يحمل أدوات عملية' }), h('div', {}, h('h1', {}, 'ديوان'), h('p', { class: 'sub' }, 'شركتك في جيبك: أدوات مجانية تعمل على جوالك بدون إنترنت. بياناتك تبقى على جهازك.'))); }
+function header(c) { if (c) return h('div', { class: 'chead' }, h('img', { src: 'hero.svg', alt: '' }), h('div', {}, h('b', {}, 'ديوان'), h('span', {}, 'شركتك في جيبك')), btn('الهيكل', () => show('org'), 'small')); return h('div', { class: 'hero' }, h('img', { src: 'hero.svg', alt: 'شخص أسود يحمل أدوات عملية' }), h('div', {}, h('h1', {}, 'ديوان'), h('p', { class: 'sub' }, 'شركتك في جيبك: أدوات مجانية تعمل على جوالك بدون إنترنت. بياناتك تبقى على جهازك.'))); }
 function footer() {
   return h('div', { class: 'foot' }, note('ما هذا التطبيق وما ليس هو', 'الموظفون هنا أدوات برمجية جاهزة، وليسوا ذكاء اصطناعي ولا أشخاصا. كل شيء يعمل داخل متصفحك، لا حسابات ولا رفع بيانات ولا اتصال بخادم. الحفظ على جهازك فقط، وإذا مسحت بيانات المتصفح تختفي.'),
     installBtn());
@@ -680,7 +706,7 @@ function org() {
       h('div', { class: 'vline' }),
       h('button', { type: 'button', class: 'node', onclick: () => show('admin') }, h('b', {}, 'الإدارة'), h('span', {}, 'قائمة مهامك')),
       h('div', { class: 'vline' }),
-      h('div', { class: 'node dept' }, h('b', {}, 'قسم الموظفين'), h('div', { class: 'emps' }, EMPS.map(e => h('button', { type: 'button', class: 'node', onclick: () => show(e.id) }, h('b', {}, e.n), h('span', {}, e.r)))))));
+      h('div', { class: 'node dept' }, h('b', {}, 'قسم الموظفين'), h('div', { class: 'emps' }, EMPS.map(e => h('button', { type: 'button', class: 'node', style: 'border:2px solid ' + colOf(e.id) + ';background:' + colOf(e.id) + '18', onclick: () => show(e.id) }, h('b', {}, e.n), h('span', {}, e.r)))))));
 }
-show(EMPS.some(e => '#' + e.id === location.hash) || ['#mgr', '#admin', '#cam'].includes(location.hash) || location.hash.indexOf('#dept-') === 0 ? location.hash.slice(1) : 'org');
+show(EMPS.some(e => '#' + e.id === location.hash) || ['#mgr', '#admin', '#cam'].includes(location.hash) || location.hash.indexOf('#dept-') === 0 ? location.hash.slice(1) : 'cam');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
