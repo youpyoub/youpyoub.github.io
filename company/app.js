@@ -6,6 +6,7 @@ function h(tag, attrs, ...kids) {
     if (k === 'class') e.className = v;
     else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
     else if (k === 'value') e.value = v;
+    else if (k === 'style') e.style.cssText = v;
     else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
   }
   kids.flat(9).forEach(c => { if (c == null || c === false) return; e.append(c.nodeType ? c : document.createTextNode(String(c))); });
