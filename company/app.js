@@ -386,7 +386,7 @@ function show(view) {
   else body = org();
   app.replaceChildren(...[header(), view !== 'org' ? h('div', { class: 'topbar' }, btn('← الهيكل', () => show('org'), 'small')) : null, body, footer()].filter(Boolean));
 }
-function header() { return h('div', { class: 'hero' }, h('img', { src: 'hero.svg', alt: 'شخص أسود يحمل أدوات عملية' }), h('div', {}, h('h1', {}, 'شركتي المتكاملة'), h('p', { class: 'sub' }, 'أدوات مجانية تعمل على جوالك بدون إنترنت. بياناتك تبقى على جهازك.'))); }
+function header() { return h('div', { class: 'hero' }, h('img', { src: 'hero.svg', alt: 'شخص أسود يحمل أدوات عملية' }), h('div', {}, h('h1', {}, 'ديوان'), h('p', { class: 'sub' }, 'شركتك في جيبك: أدوات مجانية تعمل على جوالك بدون إنترنت. بياناتك تبقى على جهازك.'))); }
 function footer() {
   return h('div', { class: 'foot' }, note('ما هذا التطبيق وما ليس هو', 'الموظفون هنا أدوات برمجية جاهزة، وليسوا ذكاء اصطناعي ولا أشخاصا. كل شيء يعمل داخل متصفحك، لا حسابات ولا رفع بيانات ولا اتصال بخادم. الحفظ على جهازك فقط، وإذا مسحت بيانات المتصفح تختفي.'),
     installBtn());
