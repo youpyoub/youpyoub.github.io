@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" role="img" aria-label="شخص أسود يحمل أدوات عملية">
+<rect width="300" height="300" rx="28" fill="#efe7fc"/>
+<circle cx="150" cy="150" r="124" fill="#dccbf8"/>
+<ellipse cx="150" cy="276" rx="70" ry="9" fill="#b79ae8"/>
+<g fill="#111" stroke="#111" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="150" cy="70" r="26" stroke="none"/>
+<rect x="116" y="104" width="68" height="100" rx="22" stroke="none"/>
+<path d="M136 200 L128 268 M164 200 L172 268" stroke-width="24" fill="none"/>
+<path d="M124 122 L88 152 L72 112" stroke-width="17" fill="none"/>
+<path d="M176 122 L212 152 L230 112" stroke-width="17" fill="none"/>
+</g>
+<g stroke="#6b2fc9" stroke-linecap="round" fill="none">
+<path d="M72 114 L58 56" stroke-width="9"/>
+<path d="M231 114 L246 56" stroke-width="9"/>
+</g>
+<circle cx="57" cy="46" r="17" fill="#6b2fc9"/>
+<rect x="50" y="22" width="14" height="20" fill="#dccbf8"/>
+<g transform="rotate(10 248 48)"><rect x="224" y="36" width="48" height="20" rx="4" fill="#6b2fc9"/></g>
+<rect x="186" y="214" width="14" height="14" rx="3" fill="none"/>
+</svg>
