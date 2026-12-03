@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>رفيق | تعلم الإنجليزية بالمحادثة</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%232563eb'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='white' font-family='sans-serif'>ر</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="rafiq-char">
+      <line x1="50" y1="6" x2="50" y2="18" stroke="#6b7280" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="50" cy="6" r="5" fill="#3b82f6"/>
+      <rect x="18" y="18" width="64" height="52" rx="18" fill="#9ca3af"/>
+      <rect x="24" y="24" width="52" height="40" rx="12" fill="#d1d5db"/>
+      <circle cx="40" cy="42" r="6" fill="#2563eb"/>
+      <circle cx="60" cy="42" r="6" fill="#2563eb"/>
+      <circle cx="42" cy="40" r="2" fill="#fff"/>
+      <circle cx="62" cy="40" r="2" fill="#fff"/>
+      <path d="M40 55 Q50 62 60 55" stroke="#4b5563" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+      <rect x="30" y="72" width="40" height="24" rx="10" fill="#9ca3af"/>
+      <rect x="36" y="78" width="28" height="5" rx="2.5" fill="#3b82f6"/>
+      <rect x="40" y="86" width="20" height="4" rx="2" fill="#d1d5db"/>
+    </g>
+  </defs>
+</svg>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="avatar"><svg viewBox="0 0 100 100"><use href="#rafiq-char"/></svg></div>
+    <div>
+      <h1>رفيق</h1>
+      <p>صديقك الذكي لتعلم الإنجليزية</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button id="newChatBtn" class="icon-btn" title="محادثة جديدة" aria-label="محادثة جديدة">✨</button>
+    <button id="settingsBtn" class="icon-btn" title="الإعدادات" aria-label="الإعدادات">⚙️</button>
+  </div>
+</header>
+
+<div class="levelbar" id="levelbar">
+  <span class="levelbar-label">مستواي:</span>
+  <button class="lvl lvl-beg" data-lvl="beg">🌱 مبتدئ</button>
+  <button class="lvl lvl-mid" data-lvl="mid">🌿 متوسط</button>
+  <button class="lvl lvl-adv" data-lvl="adv">🌳 متقدم</button>
+</div>
+
+<main id="chat" class="chat" aria-live="polite"></main>
+
+<div id="topics" class="topics"></div>
+
+<form id="composer" class="composer">
+  <button type="button" id="micBtn" class="mic-btn" title="تحدث">🎤</button>
+  <button type="button" id="micLang" class="mic-lang" title="لغة المايك">EN</button>
+  <textarea id="input" rows="1" placeholder="اكتب بالعربية أو الإنجليزية..." enterkeyhint="send"></textarea>
+  <button type="submit" id="sendBtn" class="send-btn" aria-label="أرسل">➤</button>
+</form>
+
+<div id="setup" class="overlay hidden">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div class="avatar big"><svg viewBox="0 0 100 100"><use href="#rafiq-char"/></svg></div>
+      <h2>أهلاً! أنا رفيق 👋</h2>
+      <p>أحادثك بالإنجليزية والعربية وأصحح أخطاءك في اللغتين أول بأول. عشان أكون ذكي فعلاً (مو ردود جاهزة)، أحتاج مفتاح Gemini المجاني من قوقل.</p>
+    </div>
+    <ol class="steps">
+      <li><span class="step-n">1</span><div>افتح موقع قوقل AI Studio من هنا:<br><a class="studio-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey 🔗</a></div></li>
+      <li><span class="step-n">2</span><div>سجّل دخولك بحساب قوقل (نفس حساب Gmail).</div></li>
+      <li><span class="step-n">3</span><div>اضغط زر <b dir="ltr">Create API key</b> واختر أي مشروع.</div></li>
+      <li><span class="step-n">4</span><div>انسخ المفتاح (يبدأ بـ <b dir="ltr">AIza</b>) والصقه تحت.</div></li>
+    </ol>
+    <div class="key-row">
+      <input id="keyInput" type="text" dir="ltr" placeholder="AIza..." autocomplete="off">
+      <button id="saveKey" class="primary">حفظ وابدأ 🚀</button>
+    </div>
+    <p class="privacy">🔒 مجاني، والمفتاح ينحفظ على جهازك بس، وما يروح لأي مكان غير قوقل.</p>
+    <p id="keyError" class="key-error hidden"></p>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
