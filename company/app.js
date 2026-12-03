@@ -15,6 +15,8 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('co.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('co.' + k, JSON.stringify(v)); } catch {} },
 };
+const project = Object.assign({ text: '', topic: '', name: '', dist: '', days: '', income: '', jobs: [], done: [] }, store.get('project', {}));
+const saveProject = () => store.set('project', project);
 const btn = (label, onclick, cls) => h('button', { type: 'button', class: 'btn ' + (cls || ''), onclick }, label);
 function chips(options, value, onchange) {
   const wrap = h('div', { class: 'row' });
@@ -126,7 +128,7 @@ function toolExcel() {
 
 /* ---------- Word ---------- */
 function toolWord() {
-  const st = store.get('word', { type: 'letter', to: '', from: '', date: '', body: '' });
+  const st = store.get('word', { type: 'letter', to: '', from: '', date: '', body: '' }); if (!st.body && project.topic) st.body = project.topic; if (!st.from && project.name) st.from = project.name;
   const types = [{ value: 'letter', label: 'خطاب رسمي' }, { value: 'leave', label: 'طلب إجازة' }, { value: 'resign', label: 'استقالة' }, { value: 'report', label: 'تقرير قصير' }];
   const out = h('div', { class: 'paper pre' });
   const make = () => {
@@ -162,7 +164,7 @@ let customPal = store.get('pal', null);
 const cvInit = { name: '', title: '', phone: '', email: '', summary: '', exp: '', edu: '', skills: '' };
 const lines = s => (s || '').split('\n').map(x => x.trim()).filter(Boolean);
 function toolCV() {
-  const cv = Object.assign({}, cvInit, store.get('cv', {}));
+  const cv = Object.assign({}, cvInit, store.get('cv', {})); if (!cv.name && project.name) cv.name = project.name;
   const prev = h('div', { class: 'paper' });
   const sec = (title, s) => s && lines(s).length ? [h('h4', {}, title), h('ul', {}, lines(s).map(x => h('li', {}, x)))] : [];
   const build = () => h('div', {}, h('h3', {}, cv.name || 'اسمك هنا'), cv.title && h('p', { class: 'sub' }, cv.title), (cv.phone || cv.email) && h('p', { class: 'sub', dir: 'auto' }, [cv.phone, cv.email].filter(Boolean).join(' | ')),
@@ -180,7 +182,7 @@ function toolCV() {
 }
 const PALS = [{ v: 'teal', l: 'أخضر', bg: '#1f6f5c', fg: '#ffffff' }, { v: 'navy', l: 'كحلي', bg: '#16264a', fg: '#ffffff' }, { v: 'sand', l: 'رملي', bg: '#f1e3cf', fg: '#3b2f20' }, { v: 'red', l: 'أحمر', bg: '#b3262e', fg: '#ffffff' }, { v: 'dark', l: 'أسود', bg: '#1b1b1d', fg: '#f5f5f5' }];
 function toolPoster() {
-  const st = { title: 'عنوان التصميم', sub: 'سطر فرعي يوضح الفكرة', pal: customPal ? 'photo' : 'teal', shape: 'post' };
+  const st = { title: project.topic || 'عنوان التصميم', sub: 'سطر فرعي يوضح الفكرة', pal: customPal ? 'photo' : 'teal', shape: 'post' };
   const SH = { post: [1080, 1080], story: [1080, 1920], card: [1600, 900] };
   const cv = h('canvas', { class: 'poster' });
   const pals = () => customPal ? [...PALS, { v: 'photo', l: 'من الصورة', bg: customPal.bg, fg: customPal.fg }] : PALS;
@@ -229,17 +231,17 @@ function toolPhoto() {
 
 /* ---------- Social ---------- */
 function toolSocial() {
-  const st = { topic: '', tone: 'fun', tags: '' }; const out = h('div');
+  const st = { topic: project.topic || '', tone: 'fun', tags: '' }; const out = h('div');
   const caps = t => ({ fun: [`${t} 😄 وش رأيكم؟ اكتبوا لي بالتعليقات!`, `جديد اليوم: ${t}. جربوه وقولوا لي.`, `${t}... تتوقعون وش صار؟ 👀`], motiv: [`${t}. كل خطوة تقربك من هدفك، ابدأ الحين 💪`, `لا تنتظر الوقت المثالي. ${t}، وابدأ اليوم.`, `${t}. قليل كل يوم أفضل من كثير مرة وحدة.`], pro: [`يسعدنا أن نقدم لكم: ${t}. للمزيد تابعونا.`, `${t}. نشارككم اليوم هذه الفكرة، وننتظر آراءكم.`, `${t}. تعرفوا على التفاصيل في المنشور.`] }[st.tone]);
   const upd = () => { const hs = st.tags.split(/[\s,،]+/).filter(Boolean).map(x => x.startsWith('#') ? x : '#' + x).join(' '); out.replaceChildren(...caps(st.topic || 'موضوع البوست').map(c => { const full = hs ? c + '\n' + hs : c; return h('div', { class: 'paper pre' }, full, h('div', { class: 'row' }, copyBtn(() => full))); })); };
   upd();
-  return h('div', {}, h('h2', {}, 'مولد الكابشنات'), voiceText('موضوع البوست', '', v => { st.topic = v; upd(); }, 2).el, chips([{ value: 'fun', label: 'مرح' }, { value: 'motiv', label: 'تحفيزي' }, { value: 'pro', label: 'رسمي' }], 'fun', v => { st.tone = v; upd(); }), text('هاشتاقات (افصلها بمسافة)', '', v => { st.tags = v; upd(); }).el, out,
+  return h('div', {}, h('h2', {}, 'مولد الكابشنات'), voiceText('موضوع البوست', st.topic, v => { st.topic = v; upd(); }, 2).el, chips([{ value: 'fun', label: 'مرح' }, { value: 'motiv', label: 'تحفيزي' }, { value: 'pro', label: 'رسمي' }], 'fun', v => { st.tone = v; upd(); }), text('هاشتاقات (افصلها بمسافة)', '', v => { st.tags = v; upd(); }).el, out,
     h('p', { class: 'sub' }, 'هذه قوالب جاهزة يتبدل فيها الموضوع، وليست كتابة بالذكاء الاصطناعي.'));
 }
 
 /* ---------- Coach ---------- */
 function toolCoach() {
-  const st = { dist: '10', level: 'beg' }; const out = h('div');
+  const st = { dist: ['5', '10', '21', '42'].includes(project.dist) ? project.dist : '10', level: 'beg' }; const out = h('div');
   const upd = () => {
     const T = +st.dist, weeks = T === 5 ? 8 : T === 10 ? 10 : T === 21 ? 12 : 16;
     const start = st.level === 'beg' ? Math.max(2, Math.round(T * .35)) : st.level === 'mid' ? Math.max(3, Math.round(T * .5)) : Math.max(4, Math.round(T * .6));
@@ -248,23 +250,23 @@ function toolCoach() {
     const t = rows.join('\n'); out.replaceChildren(facts([['المدة', weeks + ' أسبوعا'], ['أيام الجري', days + ' في الأسبوع'], ['الجري الطويل', `من ${start} إلى ${Math.round(T * .95)} كم`]]), h('div', { class: 'paper pre' }, t), h('div', { class: 'row' }, copyBtn(() => t, 'انسخ الخطة'), btn('نزّل نصا', () => download('خطة-جري.txt', 'text/plain', t), 'small')));
   };
   upd();
-  return h('div', {}, h('h2', {}, 'مولد خطة التدريب'), h('p', { class: 'sub' }, 'المسافة (كم)'), chips(['5', '10', '21', '42'].map(x => ({ value: x, label: x })), '10', v => { st.dist = v; upd(); }), h('p', { class: 'sub' }, 'المستوى'), chips([{ value: 'beg', label: 'مبتدئ' }, { value: 'mid', label: 'متوسط' }, { value: 'adv', label: 'متقدم' }], 'beg', v => { st.level = v; upd(); }), out,
+  return h('div', {}, h('h2', {}, 'مولد خطة التدريب'), h('p', { class: 'sub' }, 'المسافة (كم)'), chips(['5', '10', '21', '42'].map(x => ({ value: x, label: x })), st.dist, v => { st.dist = v; upd(); }), h('p', { class: 'sub' }, 'المستوى'), chips([{ value: 'beg', label: 'مبتدئ' }, { value: 'mid', label: 'متوسط' }, { value: 'adv', label: 'متقدم' }], 'beg', v => { st.level = v; upd(); }), out,
     note('تنبيه', 'خطة عامة بسيطة وليست طبية ولا مصممة لحالتك. إذا عندك إصابة أو مرض أو ألم، استشر طبيبا، وخفف الحمل إذا شعرت بتعب غير طبيعي.'));
 }
 
 /* ---------- Writer ---------- */
 function toolWriter() {
-  const st = { k: 'req', to: '', me: '', b: '' }; const out = h('div', { class: 'paper pre' });
+  const st = { k: 'req', to: '', me: project.name || '', b: project.topic || '' }; const out = h('div', { class: 'paper pre' });
   const M = { req: (t, m, b) => `السلام عليكم ${t || 'المحترم'}،\n\nأتواصل معكم بخصوص: ${b || 'الموضوع'}.\nأرجو التكرم بإفادتي في أقرب فرصة.\n\nشاكرا لكم،\n${m}`, thx: (t, m, b) => `السلام عليكم ${t || ''}،\n\nأشكرك جزيل الشكر على ${b || 'مساعدتك'}، وأقدر وقتك وجهدك.\n\nمع خالص التقدير،\n${m}`, fu: (t, m, b) => `السلام عليكم ${t || ''}،\n\nأتابع معكم بخصوص: ${b || 'الموضوع السابق'}. هل من مستجدات؟\n\nمع الشكر،\n${m}`, en: (t, m, b) => `Dear ${t || 'Sir or Madam'},\n\nI am writing regarding: ${b || '(topic)'}.\nI would appreciate your reply at your earliest convenience.\n\nBest regards,\n${m}` };
   const make = () => M[st.k](st.to, st.me, st.b); const upd = () => { out.textContent = make(); }; upd();
   return h('div', {}, h('h2', {}, 'نماذج الرسائل'), chips([{ value: 'req', label: 'طلب' }, { value: 'thx', label: 'شكر' }, { value: 'fu', label: 'متابعة' }, { value: 'en', label: 'إنجليزي (قالب)' }], 'req', v => { st.k = v; upd(); }),
-    text('إلى', '', v => { st.to = v; upd(); }).el, text('اسمك', '', v => { st.me = v; upd(); }).el, voiceText('الموضوع', '', v => { st.b = v; upd(); }, 2).el, out, h('div', { class: 'row' }, copyBtn(make, 'انسخ الرسالة')),
+    text('إلى', '', v => { st.to = v; upd(); }).el, text('اسمك', st.me, v => { st.me = v; upd(); }).el, voiceText('الموضوع', st.b, v => { st.b = v; upd(); }, 2).el, out, h('div', { class: 'row' }, copyBtn(make, 'انسخ الرسالة')),
     h('p', { class: 'sub' }, 'قوالب جاهزة فقط. التطبيق لا يترجم ولا يكتب بالذكاء الاصطناعي.'));
 }
 
 /* ---------- Accountant ---------- */
 function toolAcc() {
-  const st = { income: '', rows: store.get('budget', [{ n: 'إيجار', v: '' }, { n: 'طعام', v: '' }, { n: 'مواصلات', v: '' }, { n: 'فواتير', v: '' }]) }; st.income = store.get('income', '');
+  const st = { income: '', rows: store.get('budget', [{ n: 'إيجار', v: '' }, { n: 'طعام', v: '' }, { n: 'مواصلات', v: '' }, { n: 'فواتير', v: '' }]) }; st.income = store.get('income', '') || project.income || '';
   const res = h('div'); const list = h('div');
   const upd = () => { store.set('budget', st.rows); store.set('income', st.income); const inc = num(st.income), sp = st.rows.reduce((a, r) => a + num(r.v), 0), left = inc - sp; res.replaceChildren(facts([['المصروفات', String(Math.round(sp * 100) / 100)], ['المتبقي', String(Math.round(left * 100) / 100)], ['نسبة المتبقي', inc > 0 ? Math.round(left / inc * 100) + '٪' : 'أدخل الدخل']]), inc > 0 ? h('p', {}, `قاعدة شائعة: 50٪ للأساسيات و30٪ للرغبات و20٪ للادخار. المبلغ المقترح للادخار: ${Math.round(inc * .2 * 100) / 100}`) : null, inc > 0 && left < 0 ? note('تنبيه', 'مصروفاتك أكبر من دخلك.') : null); };
   const draw = () => list.replaceChildren(...st.rows.map((r, i) => h('div', { class: 'two' }, text('البند', r.n, v => { r.n = v; upd(); }).el, text('المبلغ', r.v, v => { r.v = v; upd(); }).el)));
@@ -277,12 +279,12 @@ function toolAcc() {
 /* ---------- Travel ---------- */
 const PACK = ['جواز السفر أو الهوية', 'التذاكر والحجوزات', 'شاحن الجوال وبطارية متنقلة', 'أدوية شخصية', 'ملابس حسب الطقس', 'محول كهرباء إذا لزم', 'نسخة من الحجوزات (صورة)', 'محفظة وبطاقات وبعض النقد'];
 function toolTravel() {
-  const st = { days: '5', ppl: '1', fl: '', ht: '', dl: '' }; const res = h('div');
+  const st = { days: project.days || '5', ppl: '1', fl: '', ht: '', dl: '' }; const res = h('div');
   const upd = () => { const D = num(st.days), P = Math.max(1, num(st.ppl)), total = num(st.fl) * P + num(st.ht) * Math.max(0, D - 1) + num(st.dl) * D * P; res.replaceChildren(facts([['الإجمالي', String(Math.round(total))], ['للشخص', String(Math.round(total / P))], ['ليالي الفندق', String(Math.max(0, D - 1))]]), h('p', { class: 'sub' }, 'الحساب تقديري ويفترض غرفة واحدة، وعدد الليالي هو الأيام ناقص واحد.')); };
   upd(); const done = store.get('pack', []);
   const list = h('div'); const drawList = () => list.replaceChildren(...PACK.map(x => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: done.includes(x) ? true : false, onchange: e => { const i = done.indexOf(x); if (e.target.checked && i < 0) done.push(x); if (!e.target.checked && i >= 0) done.splice(i, 1); store.set('pack', done); drawList(); } }), h('span', { class: done.includes(x) ? 'done' : '' }, x))));
   drawList();
-  return h('div', {}, h('h2', {}, 'ميزانية السفر وقائمة التجهيز'), text('عدد الأيام', '5', v => { st.days = v; upd(); }).el, text('عدد المسافرين', '1', v => { st.ppl = v; upd(); }).el, text('سعر التذكرة للشخص', '', v => { st.fl = v; upd(); }).el, text('سعر الفندق لليلة (للغرفة)', '', v => { st.ht = v; upd(); }).el, text('مصروف يومي للشخص', '', v => { st.dl = v; upd(); }).el, res, h('h2', {}, 'قائمة التجهيز'), list,
+  return h('div', {}, h('h2', {}, 'ميزانية السفر وقائمة التجهيز'), text('عدد الأيام', st.days, v => { st.days = v; upd(); }).el, text('عدد المسافرين', '1', v => { st.ppl = v; upd(); }).el, text('سعر التذكرة للشخص', '', v => { st.fl = v; upd(); }).el, text('سعر الفندق لليلة (للغرفة)', '', v => { st.ht = v; upd(); }).el, text('مصروف يومي للشخص', '', v => { st.dl = v; upd(); }).el, res, h('h2', {}, 'قائمة التجهيز'), list,
     h('p', { class: 'sub' }, 'لا يبحث التطبيق عن رحلات ولا يحجز.'));
 }
 
@@ -325,7 +327,7 @@ const EMPS = [
   { id: 'excel', n: 'خالد', r: 'موظف إكسل', d: 'جداول ومعادلات', tool: toolExcel, re: /اكسل|إكسل|excel|جدول|معادل|حساب/i },
   { id: 'word', n: 'سارة', r: 'موظفة وورد', d: 'خطابات وطلبات وتقارير', tool: toolWord, re: /وورد|word|خطاب|تقرير|استقال|اجازة|إجازة/i },
   { id: 'design', n: 'ليلى', r: 'مصممة', d: 'سيرة ذاتية وPDF وبوستات وألوان الصور', tool: () => h('div', {}, toolCV(), toolPoster(), toolPhoto()), re: /تصميم|بوست|pdf|سيرة|cv|شعار|بطاقة/i },
-  { id: 'social', n: 'نورة', r: 'مديرة السوشال ميديا', d: 'كابشنات وهاشتاقات', tool: toolSocial, re: /انستقرام|تويتر|كابشن|سوشال|هاشتاق/i },
+  { id: 'social', n: 'نورة', r: 'مديرة السوشال ميديا', d: 'كابشنات وهاشتاقات', tool: toolSocial, re: /انستقرام|تويتر|كابشن|سوشال|هاشتاق|بوست/i },
   { id: 'coach', n: 'سالم', r: 'مدرب الجري', d: 'خطط تدريب 5 و10 و21 و42 كم', tool: toolCoach, re: /جري|ماراثون|تدريب|سباق/ },
   { id: 'writer', n: 'هدى', r: 'كاتبة', d: 'نماذج رسائل وإيميلات', tool: toolWriter, re: /ترجم|ايميل|إيميل|رسالة/ },
   { id: 'acc', n: 'عمر', r: 'المحاسب', d: 'ميزانية ومصاريف', tool: toolAcc, re: /ميزانية|مصاريف|فواتير|محاسب|راتب/ },
@@ -333,10 +335,42 @@ const EMPS = [
   { id: 'career', n: 'فهد', r: 'مستشار وظيفي', d: 'مقابلات ومراجعة السيرة', tool: toolCareer, re: /مقابلة|وظيفة|دراسة|جامعة/ },
   { id: 'tech', n: 'ماجد', r: 'دعم فني', d: 'فحص أولي لأعطال الكمبيوتر والسيارات', tool: toolTech, re: /عطل|سيارة|كمبيوتر|لابتوب|لمبة|محرك|انترنت|إنترنت/ },
 ];
-function toolManager() {
-  const out = h('div'); const t = voiceText('ماذا تحتاج؟', '', v => { const e = v.trim() && EMPS.find(x => x.re.test(v)); out.replaceChildren(v.trim() ? (e ? note('المدير يقترح: ' + e.n, [e.r + '. ', btn('افتح', () => show(e.id), 'small primary')]) : note('ما عرفت الموظف', 'اختر من الهيكل، أو اذكر كلمة مثل إكسل أو سيارة أو تصميم.')) : ''); }, 3);
-  return h('div', {}, h('h2', {}, 'المدير'), h('p', {}, 'اكتب أو قل ما تحتاجه، والمدير يرشدك للموظف المناسب.'), t.el, out, h('p', { class: 'sub' }, 'التوجيه بكلمات مفتاحية بسيطة، وليس ذكاء اصطناعي.'));
+function digits(t) { return t.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)); }
+function parseCommand(raw) {
+  const t = digits(raw); const f = {};
+  let m = /اسمي\s+([^\s،,.]+(?:\s[^\s،,.]+)?)/.exec(t); if (m) f.name = m[1];
+  m = /(5|10|21|42)\s*(كم|k|كيلو)/i.exec(t); if (m) f.dist = m[1];
+  m = /(\d+)\s*(ايام|أيام|يوم)/.exec(t); if (m) f.days = m[1];
+  m = /(?:راتب|دخل|راتبي)\D{0,8}(\d+)/.exec(t); if (m) f.income = m[1];
+  const jobs = EMPS.filter(e => e.re.test(raw)).map(e => e.id);
+  if (project.pal && !jobs.includes('design')) jobs.push('design');
+  return { jobs, f };
 }
+function managerPanel() {
+  const out = h('div'); const imgOut = h('div');
+  const t = voiceText('أمر المدير (اكتب أو قل ما تحتاجه)', project.text, v => { project.text = v; }, 4);
+  const file = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'hidden' });
+  file.addEventListener('change', () => { const f = file.files[0]; if (!f) return; const url = URL.createObjectURL(f); const img = new Image(); img.onerror = () => imgOut.replaceChildren(note('تعذر فتح الصورة', 'جرب صورة ثانية.')); img.onload = () => { const a = analyze(img); project.pal = { bg: a.bg, fg: a.fg, colors: a.colors }; customPal = { bg: a.bg, fg: a.fg }; store.set('pal', customPal); saveProject(); drawImg(url); }; img.src = url; });
+  const drawImg = url => imgOut.replaceChildren(...[url ? h('img', { class: 'shot', src: url, alt: 'صورة الأمر' }) : null, project.pal ? h('div', { class: 'swatches' }, project.pal.colors.map(c => h('span', { style: 'background:' + c }, c))) : null, project.pal ? h('p', { class: 'sub' }, 'المدير أخذ ألوان الصورة وسيعطيها للمصممة.') : null].filter(Boolean));
+  const board = () => {
+    const { jobs, f } = parseCommand(project.text || ''); Object.assign(project, { topic: (project.text || '').trim().slice(0, 90), name: f.name || project.name, dist: f.dist || '', days: f.days || '', income: f.income || '', jobs, done: [] }); saveProject();
+    drawBoard();
+  };
+  const drawBoard = () => {
+    if (!project.text.trim() && !project.pal) { out.replaceChildren(note('اكتب أمرا أولا', 'مثال: اعمل لي بوست عن ماراثون الجري وخطة تدريب 10 كم.')); return; }
+    if (!project.jobs.length) { out.replaceChildren(note('ما عرفت القسم', 'اذكر كلمات مثل: إكسل، خطاب، سيرة، بوست، تدريب جري، ميزانية، سفر، مقابلة، عطل. أو اختر الموظف من الهيكل.')); return; }
+    const detail = { excel: 'يجهز جدولا لحساباتك', word: 'يجهز مستندا بموضوع الأمر', design: project.pal ? 'يصمم بألوان صورتك' : 'يجهز التصميم أو السيرة', social: 'يجهز كابشنات بموضوع الأمر', coach: project.dist ? 'يجهز خطة ' + project.dist + ' كم' : 'يجهز خطة تدريب', writer: 'يجهز رسالة بموضوع الأمر', acc: project.income ? 'يبدأ ميزانية بدخل ' + project.income : 'يجهز ميزانية', travel: project.days ? 'ميزانية رحلة ' + project.days + ' أيام' : 'ميزانية رحلة', career: 'يجهز أسئلة مقابلة وقائمة سيرة', tech: 'يعطيك خطوات الفحص الأولى' };
+    out.replaceChildren(h('h2', {}, 'توزيع المدير'), h('p', { class: 'sub' }, 'المدير قرأ أمرك ووزعه على ' + project.jobs.length + ' قسم. كل قسم يفتح ومعه معلومات الأمر جاهزة، والكل يقرأ نفس ملف المشروع.'),
+      facts([['الموضوع', project.topic || '-'], ['الاسم', project.name || '-'], ['ألوان الصورة', project.pal ? project.pal.bg : '-']]),
+      ...project.jobs.map((id, n) => { const e = EMPS.find(x => x.id === id); const dn = project.done.includes(id); return h('div', { class: 'paper' }, h('h3', {}, `${n + 1}. ${e.n} - ${e.r}`), h('p', { class: dn ? 'done' : '' }, detail[id] || e.d), h('div', { class: 'row' }, btn('افتح مكتبه', () => show(id), 'small primary'), btn(dn ? 'تراجع' : 'تم', () => { const i = project.done.indexOf(id); if (i >= 0) project.done.splice(i, 1); else project.done.push(id); saveProject(); drawBoard(); }, 'small'))); }),
+      h('p', { class: 'sub' }, `أنجزت ${project.done.length} من ${project.jobs.length}.`));
+  };
+  drawImg(null); if (project.jobs.length) drawBoard();
+  return h('div', {}, h('h2', {}, 'أعطِ المدير أمرك'), t.el, h('div', { class: 'row' }, btn('📷 أضف صورة', () => file.click(), 'small')), file, imgOut,
+    h('div', { class: 'row' }, btn('وزّع المهام', board, 'primary'), btn('أمر جديد', () => { Object.assign(project, { text: '', topic: '', dist: '', days: '', income: '', jobs: [], done: [], pal: null }); saveProject(); show('org'); }, 'small')), out,
+    h('p', { class: 'sub' }, 'المدير يقرأ الكلمات المفتاحية ويستخرج الاسم والمسافة والأيام والراتب إن ذكرتها، ويأخذ ألوان الصورة. هذا ليس ذكاء اصطناعي: لا يفهم الجمل ولا محتوى الصورة.'));
+}
+function toolManager() { return managerPanel(); }
 
 /* ---------- Views ---------- */
 const app = document.getElementById('app');
@@ -347,7 +381,7 @@ function show(view) {
   if (view === 'org') body = org();
   else if (view === 'mgr') body = toolManager();
   else if (view === 'admin') body = toolAdmin();
-  else if (emp) body = h('div', {}, h('h1', {}, emp.n + ' - ' + emp.r), h('p', { class: 'sub' }, emp.d), emp.tool());
+  else if (emp) body = h('div', {}, h('h1', {}, emp.n + ' - ' + emp.r), h('p', { class: 'sub' }, emp.d), project.jobs.includes(emp.id) ? note('أمر المدير', [project.topic, project.pal ? ' (مع ألوان صورتك)' : '']) : null, emp.tool());
   else body = org();
   app.replaceChildren(...[header(), view !== 'org' ? h('div', { class: 'topbar' }, btn('← الهيكل', () => show('org'), 'small')) : null, body, footer()].filter(Boolean));
 }
@@ -359,9 +393,9 @@ function footer() {
 let deferred = null; window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; const b = document.getElementById('inst'); if (b) b.classList.remove('hidden'); });
 function installBtn() { const b = h('button', { id: 'inst', type: 'button', class: 'btn primary ' + (deferred ? '' : 'hidden'), onclick: async () => { if (deferred) { deferred.prompt(); deferred = null; b.classList.add('hidden'); } } }, 'ثبّت التطبيق على جوالك'); return h('div', {}, b, h('p', { class: 'sub' }, 'للتثبيت: في Chrome اختر "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية". في آيفون: زر المشاركة ثم "إضافة إلى الشاشة الرئيسية".')); }
 function org() {
-  return h('div', {}, h('h2', {}, 'هيكل الشركة'),
+  return h('div', {}, managerPanel(), h('h2', {}, 'هيكل الشركة'),
     h('div', { class: 'org' },
-      h('button', { type: 'button', class: 'node top', onclick: () => show('mgr') }, h('b', {}, 'المدير'), h('span', {}, 'يرشدك للموظف المناسب')),
+      h('button', { type: 'button', class: 'node top', onclick: () => show('mgr') }, h('b', {}, 'المدير'), h('span', {}, 'يستلم أمرك ويوزعه')),
       h('div', { class: 'vline' }),
       h('button', { type: 'button', class: 'node', onclick: () => show('admin') }, h('b', {}, 'الإدارة'), h('span', {}, 'قائمة مهامك')),
       h('div', { class: 'vline' }),
