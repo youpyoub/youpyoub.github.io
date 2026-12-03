@@ -259,7 +259,10 @@ function isArabic(text) {
   return ar > en;
 }
 
+let lastSpoken = null;
+let touched = false;
 function speakText(text, lang, onend) {
+  lastSpoken = { text, lang, onend };
   if (!window.speechSynthesis) { if (onend) onend(); return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
@@ -321,8 +324,17 @@ function voiceListen() {
   rec.onerror = e => {
     if (!voice.on) return;
     if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-      stopVoice();
-      toast("المتصفح ما عطاني إذن المايك 🎤 فعّله من إعدادات المتصفح وجرب مرة ثانية.", true);
+      if (!touched) {
+        voice.state = "listening"; setVoiceUI();
+        toast("المس الشاشة مرة وحدة بس عشان يشتغل الصوت، وبعدين كل شي يمشي لحاله 👆");
+        window.addEventListener("pointerdown", function retry() {
+          window.removeEventListener("pointerdown", retry);
+          if (voice.on) voiceListen();
+        });
+      } else {
+        stopVoice();
+        toast("المتصفح ما عطاني إذن المايك 🎤 فعّله من إعدادات المتصفح وجرب مرة ثانية.", true);
+      }
     } else if (e.error === "no-speech") {
       voiceListen();
     } else {
@@ -403,3 +415,16 @@ paintTopics(); paintLevels(); paint();
 if (SR && store.key) {
   setTimeout(() => { if (!voice.on) toggleVoice(); }, 700);
 }
+
+// Mobile browsers may block speech audio until the first touch. Replay whatever
+// was blocked and unlock the speech engine on his first touch anywhere.
+window.addEventListener("pointerdown", function firstTouch() {
+  touched = true;
+  window.removeEventListener("pointerdown", firstTouch);
+  if (!window.speechSynthesis) return;
+  speechSynthesis.resume();
+  if (voice.on && voice.state === "speaking" && lastSpoken && !speechSynthesis.speaking) {
+    const ls = lastSpoken;
+    speakText(ls.text, ls.lang, ls.onend);
+  }
+});
