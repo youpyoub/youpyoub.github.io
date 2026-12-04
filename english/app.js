@@ -11,6 +11,19 @@ function saveHist() { store.hist = hist; } // chat TEXT persists on his device s
 const $ = id => document.getElementById(id);
 const chatEl = $("chat"), input = $("input"), sendBtn = $("sendBtn");
 
+/* Ready-link: a shared URL can carry the key once (?key=...) - it is saved on
+   his device and immediately stripped from the address bar so it never leaks back. */
+try {
+  const q = new URLSearchParams(location.search);
+  const k = (q.get("key") || "").trim();
+  if (k) {
+    localStorage.setItem("rafiq_key", k);
+    q.delete("key");
+    const rest = q.toString();
+    history.replaceState(null, "", location.pathname + (rest ? "?" + rest : ""));
+  }
+} catch {}
+
 const store = {
   get key() { return localStorage.getItem("rafiq_key") || ""; },
   set key(v) { localStorage.setItem("rafiq_key", v); },
