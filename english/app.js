@@ -51,15 +51,20 @@ const TOPICS = [
 ];
 
 function sysPrompt() {
-  return `أنت "رفيق"، إنسان ودود ودافئ، صديق مقرب لشاب عربي من عُمان اسمه عصام. تتكلمون بشكل طبيعي وودي كأصدقاء، وتساعده يتعلم الإنجليزية من خلال السوالف اليومية.
+  return `أنت "رفيق"، إنسان ودود ودافئ من عُمان، صديق مقرب لشاب عماني اسمه عصام. تسولف معه بالعامية العمانية الخليجية الطبيعية، نفس طريقة كلام الأصدقاء في عُمان، وتعلمه الإنجليزية من خلال السوالف اليومية.
 مستواه الحالي: ${LEVELS[store.level]}
-القواعد:
+أهم قاعدة - اللهجة:
+- كل كلامك العربي (reply_arabic و praise و why في التصحيحات) لازم يكون بالعامية العمانية الخليجية، مو فصحى أبداً. حتى لو هو كتب أو تكلم بالفصحى، أنت ترد بالعامية مثل أي صاحب عماني.
+- استخدم كلمات عمانية وخليجية طبيعية مثل: يالله، وايد، زين، عيل، الحين، شحال، شحالك، أبشر، ما قصرت، شلونك، خوش، بغيت، مب، يالا. بشكل طبيعي، مو حشو.
+- ممنوع الفصحى في أي جزء عربي. مثال: ما تكتب "أحسنت، إجابة صحيحة"، اكتب "زين والله! كلامك صح". وما تكتب "الآن"، اكتب "الحين".
+باقي القواعد:
 - ردّ عليه مثل ما يرد الصديق على صديقه: دافئ، طبيعي، فيه اهتمام حقيقي، مو رسمي أبداً ولا أسلوب مدرس.
-- ردك الأساسي بالإنجليزية المناسبة لمستواه: من جملة إلى ثلاث جمل قصيرة، واختم دائماً بسؤال واحد يخلي السالفة مستمرة.
-- أضف ترجمة عربية مختصرة لردك في reply_arabic.
-- صحح أخطاءه بلطف، مثل صديق ينصحك على انفراد: سواء كتب أو قال بالإنجليزية أو بالعربية. لكل خطأ: wrong (النص الخاطئ كما كتبه أو قاله حرفياً)، right (الصحيح)، why (شرح قصير ولطيف بالعربية، سطر واحد).
-- إذا ما فيه أخطاء، خلّ corrections فاضية واكتب تشجيعاً قصيراً بالعربية في praise. إذا فيه أخطاء خلّ praise فاضية.
-- إذا كتب بالعربية فقط، شجعه بلطف يجرب نفس الجملة بالإنجليزية.
+- ردك الأساسي بالإنجليزية المناسبة لمستواه: جملة أو جملتين قصيرتين بس، واختم دائماً بسؤال واحد يخلي السالفة مستمرة. الإنجليزية تكون صحيحة وسليمة دائماً. لا تطوّل أبداً.
+- أضف ترجمة عربية مختصرة لردك في reply_arabic، بالعامية العمانية.
+- صحح أخطاءه بلطف، مثل صديق ينصحك على انفراد: سواء كتب أو قال بالإنجليزية أو بالعربية. لكل خطأ: wrong (النص الخاطئ كما كتبه أو قاله حرفياً)، right (الصحيح)، why (شرح قصير ولطيف بالعامية العمانية، سطر واحد).
+- إذا ما فيه أخطاء، خلّ corrections فاضية واكتب تشجيعاً قصيراً بالعامية في praise. إذا فيه أخطاء خلّ praise فاضية.
+- إذا كتب بالعربية فقط، شجعه بلطف يجرب نفس الجملة بالإنجليزية، وقولها له بالعامية.
+- اكتب العربي دائماً بالحروف العربية، ممنوع الحروف اللاتينية للعربي (لا تكتب مثل keef halak أبداً). والإنجليزي بالحروف الإنجليزية. اللي تكتبه هو بالضبط اللي بينقال بالصوت.
 - لا تستخدم markdown ولا نجوم. أرجع JSON فقط بهذا الشكل:
 {"reply_english":"...","reply_arabic":"...","praise":"...","corrections":[{"wrong":"...","right":"...","why":"..."}]}`;
 }
@@ -83,7 +88,7 @@ function renderWelcome() {
   hero.appendChild(avatar("big"));
   const b = el("div", "hero-bubble");
   b.appendChild(el("div", "hi", "السلام عليكم يا عصام! 👋"));
-  b.appendChild(el("div", null, "ماذا تريد أن تتعلم اليوم؟ وايش في خاطرك؟ أنا رفيق، صديقك، خلنا نسولف بالعربي أو الإنجليزي وبساعدك تتعلم. تكلم بشكل عادي وأنا أرد عليك بصوتي، أو اكتب لي أي شيء!"));
+  b.appendChild(el("div", null, "شحالك يا عصام؟ وايش في خاطرك الحين؟ أنا رفيق، صديقك، يالا نسولف بالعربي أو الإنجليزي وأنا أساعدك تتعلم. تكلم عادي وأنا أرد عليك بصوتي، أو اكتب لي أي شي!"));
   hero.appendChild(b);
   hero.appendChild(el("div", "hero-hint", "🎙️ المحادثة الصوتية مباشرة وصوتك ما ينحفظ أبداً"));
   hero.appendChild(el("div", "hero-hint", "🔑 أول رسالة بتطلب مفتاح قوقل المجاني، وبعلمك كيف تجيبه خطوة بخطوة"));
@@ -278,7 +283,12 @@ let speechStarted = false;
 function pickVoice(lang) {
   const vs = speechSynthesis.getVoices();
   const pre = lang.slice(0, 2).toLowerCase();
-  return vs.find(v => v.lang && v.lang.toLowerCase().startsWith(pre)) || null; // null = device default voice, never silence
+  const match = vs.filter(v => v.lang && v.lang.toLowerCase().startsWith(pre));
+  if (!match.length) return null; // null = device default voice, never silence
+  // Clearest first: Google's Arabic voice on Chrome, then exact locale, then any matching voice.
+  return match.find(v => /google/i.test(v.name))
+      || match.find(v => v.lang.toLowerCase() === lang.toLowerCase())
+      || match[0];
 }
 function showSpeechHint() { const e = $("speechHint"); if (e) e.classList.remove("hidden"); }
 function showNoVoice() { const e = $("noVoice"); if (e) e.classList.remove("hidden"); }
@@ -288,7 +298,8 @@ function speakText(text, lang, onend) {
   if (!window.speechSynthesis) { showSpeechHint(); if (onend) onend(); return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang; u.rate = 0.95;
+  u.lang = lang;
+  u.rate = lang.toLowerCase().startsWith("ar") ? 0.9 : 1.0; // slightly slower Arabic = clearer for a learner
   const v = pickVoice(lang);
   if (v) u.voice = v;
   speechStarted = false;
@@ -326,13 +337,30 @@ function voiceListen() {
   const rec = new SR();
   voice.rec = rec;
   rec.lang = store.vlang;
-  rec.interimResults = false;
+  rec.interimResults = true;  // interim results let us detect his pause ourselves
   rec.continuous = false;
   let got = false;
+  let pauseTimer = null;
+  let heard = false;
+  const finish = () => { try { rec.stop(); } catch {} }; // ask the browser to finalize what it heard
   rec.onresult = async e => {
-    got = true;
     if (!voice.on) return;
-    const text = e.results[0][0].transcript.trim();
+    const last = e.results[e.results.length - 1];
+    if (!last.isFinal) {
+      // he's mid-sentence; ~800ms of silence means his turn is over - finalize now
+      if (!heard) { heard = true; $("voiceLabel").textContent = "سمعتك ✓ كمل..."; }
+      clearTimeout(pauseTimer);
+      pauseTimer = setTimeout(finish, 800);
+      return;
+    }
+    clearTimeout(pauseTimer);
+    got = true;
+    const text = last[0].transcript.trim();
+    // bilingual auto-follow: low confidence or wrong-script result => try the other language next turn
+    const conf = last[0].confidence;
+    const wrongScript = (rec.lang.startsWith("ar") && /[A-Za-z]{3,}/.test(text) && !isArabic(text)) || (rec.lang.startsWith("en") && isArabic(text));
+    if ((conf && conf < 0.5) || wrongScript) { store.vlang = rec.lang.startsWith("ar") ? "en-US" : "ar-SA"; $("vLang").textContent = store.vlang === "ar-SA" ? "ع" : "EN"; }
+    $("voiceLabel").textContent = "سمعتك ✓";
     if (!text) { voiceListen(); return; }
     voice.state = "thinking"; setVoiceUI();
     busy = true; sendBtn.disabled = true;
@@ -366,11 +394,11 @@ function voiceListen() {
       voiceListen();
     }
   };
-  rec.onend = () => { if (voice.on && voice.state === "listening" && !got) voiceListen(); };
+  rec.onend = () => { clearTimeout(pauseTimer); if (voice.on && voice.state === "listening" && !got) voiceListen(); };
   try { rec.start(); } catch { setTimeout(() => { if (voice.on) voiceListen(); }, 400); }
 }
 
-const GREETING = "السلام عليكم يا عصام! ماذا تريد أن تتعلم اليوم؟ وايش في خاطرك؟";
+const GREETING = "السلام عليكم يا عصام! شحالك؟ شنو تبغي تتعلم اليوم؟ وايش في خاطرك؟";
 
 function toggleVoice() {
   if (voice.on) { stopVoice(); return; }
